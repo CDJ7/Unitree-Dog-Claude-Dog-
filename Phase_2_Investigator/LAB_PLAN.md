@@ -268,7 +268,8 @@ fix anything that went wrong.
 
 # PART 2: crime-scene search with printed stains (LATER, not today)
 
-An outline only, so you know what's coming. Each step will get full instructions here when its software
+An outline only, so you know what's coming. **The full plan for the data (sessions, placement and
+ground-truth sheets, how many frames, Roboflow labelling) is [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md).** Each step will get full instructions here when its software
 is ready.
 
 1. **Print the stain kit** (from me, see above): non-graphic red patterns on paper at true scale
@@ -280,8 +281,9 @@ is ready.
    - the dog explores and finds the prints;
    - it puts them on its zone map ("stain cluster in lab_2 at x, y") and walks around floor prints;
    - this needs depth for the camera from the floor plane and LiDAR, which I'll add first.
-4. **Close-ups for analysis:** a phone or other high-resolution camera mounted on the dog. The Go2's own
-   camera is too coarse for single drops.
+4. **Close-ups for analysis, with the Go2's own camera** (no extra camera): true-scale prints from the
+   closest standing spots, plus clearly labelled enlarged (×4) analysis sheets. See
+   `real_robot/DATA_COLLECTION.md` section 10.
 
 ---
 

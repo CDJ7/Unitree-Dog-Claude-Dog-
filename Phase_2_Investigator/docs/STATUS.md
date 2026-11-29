@@ -33,6 +33,8 @@ and what comes next. `CLAUDE.md` has the rules; `REPORT.md` has the results and 
 | C5 close-ups and stain analysis | Done in sim | close-up classifier test 0.967 vs 0.700; missions S1, S2, S3, S5 mechanism 5/5, origin 0.40–0.68 m (`docs/media/stage_c/`) |
 | Phase 2 report | Done | `REPORT.md`, `Phase2_Report.pdf` (`bash report/build_pdf.sh`) |
 | Lab plan | Done | `LAB_PLAN.md`: Part 1 today, Part 2 after the red stop line |
+| Data-collection plan | Done (29 Nov) | `real_robot/DATA_COLLECTION.md`: datasets D1–D5, sessions 0–7 split by day, tape-measured ground truth, Roboflow labelling; recorder `scripts/record_frames.py` (sensors only, tested with `--link sim`); sheet templates in `real_robot/lab_data/` |
+| README | Rewritten (29 Nov) | Test 2 style: numbered sections, results at a glance, reproduction table |
 
 ## 3. Next steps, in order
 1. **The user's lab session (`LAB_PLAN.md` Part 1).** They will send:
@@ -47,18 +49,22 @@ and what comes next. `CLAUDE.md` has the rules; `REPORT.md` has the results and 
      and safety distances from what happened;
    - add the real results to `REPORT.md` sections 5.5 and 8 and rebuild the PDF.
 2. **The printable stain kit (C1),** generated **only after Part 1**: true-scale, non-graphic red patterns
-   from `sim_env/spatter` (impact spatter, a cast-off line, a drip trail), each sheet with its ground
-   truth (angles, directions, origin), as PDFs to print and tape up. Then fill in `LAB_PLAN.md` Part 2.
+   from `sim_env/spatter` (all five mechanisms), each sheet with an ID in its corner and its ground
+   truth (angles, directions, origin) in `kit_ground_truth.json`, as PDFs to print and tape up. Also the
+   ×4-stain analysis sheets (labelled "STAINS ×4 SIZE") and a B/W calibration sheet: see
+   `real_robot/DATA_COLLECTION.md` sections 7, 10 and 14. Then fill in `LAB_PLAN.md` Part 2.
 3. **The real-dog stain detector:** fine-tune RF-DETR-Seg on the laptop GPU, using the simulator COCO set
    (`training/build_coco_dataset.py`) plus the dog's photos of the printed kit, and compare it with
    `perception/models/stain_rf_image.pkl`.
 4. **Real-dog detection geometry:** the Go2 camera has no depth, so region positions must come from the
    floor plane (camera height and pitch) or from LiDAR points projected into the image.
    `scripts/investigate.py` is simulation-only until then.
-5. **Close-ups on the real dog:** ask whether a phone or high-resolution camera can be mounted. The Go2's
-   camera is about 2 mm per pixel at 1 m, too coarse for droplets.
-6. **Still unanswered by the user:** what stain props are allowed in the lab, and whether a close-up
-   camera can be mounted.
+5. **Close-ups on the real dog:** the user answered (29 Nov): **no extra camera**. The Go2's camera is
+   about 2 mm per pixel at 1 m, so the data plan's D5 measures what is possible at true scale and tests
+   the measurement chain on enlarged (×4) prints, always reported as enlarged.
+6. **User answers (29 Nov):** stain props are **printed paper patterns**; **regular lab access**; **no
+   extra camera**; labelling in **Roboflow** (instance segmentation, classes = the five mechanisms,
+   distractors unlabelled, splits by session, COCO export).
 
 ## 4. Lessons and gotchas (each one cost time)
 **Simulation and scenes**

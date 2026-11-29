@@ -2,6 +2,9 @@
 
 > **Working in the lab today? Follow [`../LAB_PLAN.md`](../LAB_PLAN.md)**: the step-by-step session plan, with
 > what to collect and when (and when not) to print stain patterns. This file is the reference behind it.
+>
+> **Planning the data?** [`DATA_COLLECTION.md`](DATA_COLLECTION.md) is the plan for all real-dog data:
+> sessions, printed stains, tape-measured ground truth, Roboflow labelling.
 
 The dog explores the lab on its own and builds a LiDAR map. Every place on the map collects the camera
 zone classifier's votes (lab_1, lab_2, open_area, shelves) from all the directions it was seen from.
@@ -17,6 +20,7 @@ are files (PNG map, JSON, MP4) that you, or Claude Code in the terminal, can ope
 | `python scripts/real_check.py` | Sensor check: pose, LiDAR, floor height, camera, classifier, map snapshot | **No** |
 | `python scripts/map_zones.py --backend real` | Explore the lab autonomously, look around at each stop, build the zone map | **Yes** |
 | `python scripts/goto_zone.py --map <dir> --list` | List the zones on a map | No |
+| `python scripts/record_frames.py --set train` | Record full-resolution frames + pose while you drive with the remote ([`DATA_COLLECTION.md`](DATA_COLLECTION.md)) | **No** (you drive) |
 | `python scripts/goto_zone.py --map <dir> --backend real --zone lab_2` | Find itself on the map, then walk to the zone | **Yes** |
 
 Every one of these also runs against the **simulator presented as the dog** (`--link sim`), so you can
