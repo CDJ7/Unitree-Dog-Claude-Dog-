@@ -3,7 +3,8 @@
 > **Working in the lab today? Follow [`../LAB_PLAN.md`](../LAB_PLAN.md)**: the step-by-step session plan, with
 > what to collect and when (and when not) to print stain patterns. This file is the reference behind it.
 >
-> **Planning the data?** [`DATA_COLLECTION.md`](DATA_COLLECTION.md) is the plan for all real-dog data:
+> **Collecting data today? Follow [`LAB.md`](LAB.md)**, step by step (Session 0 needs no stain prints).
+> [`DATA_COLLECTION.md`](DATA_COLLECTION.md) is the plan behind it, for all real-dog data:
 > sessions, printed stains, tape-measured ground truth, Roboflow labelling.
 
 The dog explores the lab on its own and builds a LiDAR map. Every place on the map collects the camera

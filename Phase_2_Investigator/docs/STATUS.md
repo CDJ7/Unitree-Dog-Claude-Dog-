@@ -34,6 +34,7 @@ and what comes next. `CLAUDE.md` has the rules; `REPORT.md` has the results and 
 | Phase 2 report | Done | `REPORT.md`, `Phase2_Report.pdf` (`bash report/build_pdf.sh`) |
 | Lab plan | Done | `LAB_PLAN.md`: Part 1 today, Part 2 after the red stop line |
 | Data-collection plan | Done (29 Nov) | `real_robot/DATA_COLLECTION.md`: datasets D1–D5, sessions 0–7 split by day, tape-measured ground truth, Roboflow labelling; recorder `scripts/record_frames.py` (sensors only, tested with `--link sim`); sheet templates in `real_robot/lab_data/` |
+| Data walkthrough | Done (30 Nov) | `real_robot/LAB.md`: Session 0 (landmarks, calibration, LAB_PLAN Part 1) is ready now; sessions 1-6 wait for the kit. Calibration sheets `real_robot/print/calibration_sheets.pdf` (`scripts/make_calibration_sheet.py`, A4, checked at true size) |
 | README | Rewritten (29 Nov) | Test 2 style: numbered sections, results at a glance, reproduction table |
 
 ## 3. Next steps, in order
