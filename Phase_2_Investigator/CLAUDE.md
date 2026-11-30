@@ -12,6 +12,7 @@ The crime-scene search dog for a Unitree Go2:
 
 Plans: `docs/plan.md` (Stage A/B), `docs/real_robot_plan.md` (Stage R and crime scene C1-C6).
 Lab sessions with the real dog follow `LAB_PLAN.md` (Part 1: mapping + go-to-zone, no stain prints; Part 2 later).
+Data days follow `real_robot/LAB.md` (step by step; calibration sheets in `real_robot/print/`).
 All real-dog data follows `real_robot/DATA_COLLECTION.md` (D1-D5, split by session, Roboflow labels); sheets in
 `real_robot/lab_data/*.csv` (committed: ground truth). `scripts/record_frames.py` records frames + pose and never
 moves the dog (no SportClient), so it is safe to run with `--link sim`.

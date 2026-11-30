@@ -1,5 +1,7 @@
 # Data collection plan: the real Go2 in the lab (Phase 2)
 
+**On a lab day, follow [`LAB.md`](LAB.md):** the hands-on, step-by-step walkthrough of every session.
+
 This is the plan for **all the data Phase 2 needs from the real dog**: what to collect, why, how much, in
 which session, how to label it, and what to send. [`../LAB_PLAN.md`](../LAB_PLAN.md) is the step-by-step
 walkthrough for a session day; this file is the plan for the whole data effort behind it.
@@ -209,10 +211,11 @@ complete.
 - how many pixels a millimetre covers at each distance. This decides what stain analysis is possible
   (section 10).
 
-**What you need:** the calibration sheet, which comes with the kit and is black and white only, so it
-can be printed any time. Until then, any printed **checkerboard (9×6 inner corners, 25 mm squares,
-A3)** and a printed **ruler / scale card** with 1 mm, 5 mm and 10 mm marks will do. Tape them flat on
-stiff card.
+**What you need:** [`print/calibration_sheets.pdf`](print/calibration_sheets.pdf) (made by
+`scripts/make_calibration_sheet.py`): page 1 is a **checkerboard (9×6 inner corners, 25 mm squares, A4)**,
+page 2 a **scale card** (100 mm check bar, 1 mm ruler, bar groups and dots of 1–15 mm). Black and white
+only, so it can be printed any time. Print at 100 %, check the 100 mm bar, and tape both flat on stiff
+card. The step-by-step version of this section is [`LAB.md`](LAB.md) Session 0.
 
 **Procedure** (the dog stands still; you move the card, or position the dog with the remote):
 1. Start the recorder: `python scripts/record_frames.py --set calib --every 0.5 --notes "D2 calibration"`.

@@ -268,8 +268,9 @@ fix anything that went wrong.
 
 # PART 2: crime-scene search with printed stains (LATER, not today)
 
-An outline only, so you know what's coming. **The full plan for the data (sessions, placement and
-ground-truth sheets, how many frames, Roboflow labelling) is [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md).** Each step will get full instructions here when its software
+An outline only, so you know what's coming. **Data collection is walked through step by step in
+[`real_robot/LAB.md`](real_robot/LAB.md)** (Session 0 = this Part 1 plus landmarks and camera calibration, no
+stain prints); the plan behind it is [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md). Each step will get full instructions here when its software
 is ready.
 
 1. **Print the stain kit** (from me, see above): non-graphic red patterns on paper at true scale

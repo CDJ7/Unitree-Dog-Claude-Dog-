@@ -20,6 +20,7 @@ simulator, but has **not yet run on the dog** (section 8).
 |---|---|
 | [`REPORT.md`](REPORT.md) / [`Phase2_Report.pdf`](Phase2_Report.pdf) (19 pages) | The full technical report: methods, results, discussion |
 | [`LAB_PLAN.md`](LAB_PLAN.md) | **In the lab with the real dog today? Start here.** The step-by-step session walkthrough |
+| [`real_robot/LAB.md`](real_robot/LAB.md) | **Collecting data?** The hands-on walkthrough of every data session (Session 0 needs no stain prints) |
 | [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md) | The plan for all real-dog data: sessions, prints, ground truth, Roboflow labelling |
 | [`real_robot/README.md`](real_robot/README.md) | The real-dog commands: setup, connection, mapping, go-to-zone, troubleshooting |
 | [`docs/STATUS.md`](docs/STATUS.md) | Where everything stands, what comes next, lessons learned |
