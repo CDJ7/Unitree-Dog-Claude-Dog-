@@ -79,6 +79,15 @@ def main():
               f"floor {-floor:.2f} m below the body (the session assumes {s.body_height:.2f} m; if they differ by "
               "more than 0.06 m, pass --body-height)" if floor is not None else "no floor points near the dog",
               warn=True)
+    if a.link == "go2":
+        # The Unitree SDK binds CycloneDDS by interface name and logs its configuration to /tmp/cdds.LOG.
+        # Through the APEx router the interface carries two subnets; the dog only reaches 192.168.123.x.
+        import re
+        log_txt = Path("/tmp/cdds.LOG").read_text(errors="ignore") if Path("/tmp/cdds.LOG").exists() else ""
+        addrs = sorted({m for ln in log_txt.splitlines() if re.search("interface|selected", ln, re.I)
+                        for m in re.findall(r"192\.168\.\d+\.\d+", ln)})
+        check("DDS address", any(x.startswith("192.168.123.") for x in addrs),
+              f"CycloneDDS uses {', '.join(addrs)}" if addrs else "could not read /tmp/cdds.LOG", warn=True)
     free_m2 = float(grid.free().sum()) * grid.res ** 2
     check("occupancy map", free_m2 > 2.0, f"{free_m2:.1f} m2 free, {int(grid.occupied().sum())} occupied cells")
     cam = s.camera()

@@ -24,6 +24,17 @@ follow this.
 
 ---
 
+## First time on this laptop (once, about 30 minutes)
+
+```bash
+sudo apt install -y git python3-venv
+cd ~ && git clone https://github.com/CDJ7/Unitree-Dog-Claude-Dog-.git
+cd ~/Unitree-Dog-Claude-Dog-/Phase_2_Investigator
+claude                                                     # Claude Code in the terminal (reads CLAUDE.md)
+```
+Then the software setup (CycloneDDS, the Unitree SDK, the Python packages, the lab classifier file) is
+[`../LAB_PLAN.md`](../LAB_PLAN.md) step 0. You can ask Claude Code to walk you through it.
+
 ## Before every session (10 minutes)
 
 **Bring:**
@@ -40,13 +51,32 @@ cd ~/Unitree-Dog-Claude-Dog- && git pull                    # the latest code an
 cd Phase_2_Investigator && mkdir -p logs
 ```
 
-**Connect the dog** (Ethernet, as in LAB_PLAN step 1):
-```bash
-nmcli con up go2-direct                                      # first time ever: ../go2_stream/setup_network.sh nmcli <iface>
-ping -c 3 192.168.123.161                                    # the dog must answer
-python scripts/real_check.py --seconds 15 2>&1 | tee logs/check_$(date +%m%d).log
-```
-`real_check` must say **PASS** on odometry, LiDAR and camera. It never moves the dog. Note the **floor
+**Connect the dog through the APEx lab router** (the same Netgear router as the TurtleBot):
+1. Router on. **Dog:** an Ethernet cable from the Go2's Ethernet port to a **yellow LAN port** on the
+   router. **Laptop:** its USB-Ethernet adapter into another LAN port (as for APEx). Keep the school Wi-Fi
+   on for internet.
+2. Power on the dog and wait until it stands.
+3. Network profile `go2-router` (laptop gets 192.168.123.222 for the dog **and** 192.168.0.2 for APEx):
+   ```bash
+   real_robot/setup_router_network.sh detect             # FIRST TIME: find the adapter, e.g. enx00e04c68
+   real_robot/setup_router_network.sh add enx00e04c68    # FIRST TIME ONLY: saves the profile "go2-router"
+   real_robot/setup_router_network.sh up                 # every session: brings it up and runs the check
+   ```
+   `check` must say **PASS** for the primary address, the router and the dog.
+4. Sensor check (the dog does not move):
+   ```bash
+   python scripts/real_check.py --seconds 15 2>&1 | tee logs/check_$(date +%m%d).log
+   ```
+
+`real_check` must say **PASS** on odometry, LiDAR and camera, and its **DDS address** line must show a
+192.168.123.x address (if it shows only 192.168.0.x, run `real_robot/setup_router_network.sh add <iface>`
+again). No router? A cable straight from the dog to the laptop still works: `nmcli con up go2-direct`
+(LAB_PLAN step 1).
+
+**Both robots on one router:** the Go2 and the TurtleBot both use DDS domain 0, so each can see the
+other's traffic. For dog sessions, keep the TurtleBot off (or its ROS terminals closed). If you must run
+both, watch for a slow TurtleBot link (APEx `ROBOT_TEST_PLAN.md`: wlan0 TX should stay ≲ 1 MB/s).
+`real_check` It never moves the dog. Note the **floor
 height** line: if it differs from 0.31 m by more than 0.06 m, add `--body-height <value>` to every
 command today.
 
@@ -79,8 +109,10 @@ python scripts/record_frames.py --set <train|valid|test|calib|analysis> --notes 
 - Tape each page **flat** on stiff card. A bent checkerboard spoils the calibration.
 
 ### 0.1 Mark the lab frame (15 min, once)
-1. Pick an origin: a **wall corner the LiDAR can see**, for example the corner of lab_1 by the door. Put
-   a tape cross on the floor there and write `O` on it.
+**New room (Dec 2026):** the room is divided by fixed structures, so use their corners and ends as the
+landmarks: they are easy to measure and the LiDAR sees them well.
+1. Pick an origin: a **wall or structure corner the LiDAR can see**, near the door. Put a tape cross on
+   the floor there and write `O` on it.
 2. Pick the x-axis: along one straight wall from `O`. Put a tape mark on the floor along that wall,
    exactly **3.00 m** from `O`, labelled `X3`. y points into the room.
 3. Measure 4–6 more **landmarks** that never move and that the LiDAR sees: other wall corners, pillar
@@ -147,6 +179,14 @@ done
 ```
 
 ### 0.7 Map the lab and go-to-zone trials (about 1 hour; **the dog moves on its own**)
+> **New room: the zone names won't mean anything yet.** The lab zone classifier
+> (`Test2/results/real_q1/resnet18/best.pt`) learned the *old* lab's zones (lab_1, lab_2, open_area,
+> shelves). In the new room the **LiDAR map, relocalisation and driving all work**, but the zone colours
+> on the map and the go-to-zone *names* don't. Do the mapping runs (steps 3–4) and, for step 5, judge
+> only "did it drive to the place it planned without bumping into anything". Write the new room's areas
+> (the parts the structures divide it into) on the sketch in 0.8: they become the new zone names when
+> the classifier is retrained for this room.
+
 Follow **[`../LAB_PLAN.md`](../LAB_PLAN.md) Part 1, steps 3–6** exactly: a short map, the full map, the
 go-to-zone trials on the same boot, then the trials after a reboot. Write each trial into
 `real_robot/lab_data/goto_trials.csv`:

@@ -65,8 +65,14 @@ TurtleBot's setup; just suggest a separate ROS 2 domain (e.g. 30) if both robots
 
 ## Real-dog facts (from Test 1 / Test 2 lab sessions)
 - **Ethernet:** the laptop is 192.168.123.222/24 and the dog is 192.168.123.161. The interface is
-  auto-detected (`real_robot.session.pick_iface`). The network profile is
-  `../go2_stream/setup_network.sh nmcli <iface>`.
+  auto-detected (`real_robot.session.pick_iface`). Direct cable: `../go2_stream/setup_network.sh nmcli <iface>`.
+- **APEx lab router (current, Dec 2026):** the user's other project (github.com/CDJ7/APEx-2.0) has a Netgear
+  R6700v3, LAN 192.168.0.0/24, no internet; TurtleBot 192.168.0.3 (Wi-Fi), station laptop 192.168.0.2. The dog
+  is cabled into a router LAN port; `real_robot/setup_router_network.sh` gives the laptop's adapter
+  192.168.123.222/24 (primary, for CycloneDDS, which binds by interface name) + 192.168.0.2/24, no gateway.
+  `real_check.py` reports the DDS address from `/tmp/cdds.LOG`. Both robots use DDS domain 0.
+- **New room (Dec 2026):** the lab classifier knows the old lab's zones only; in the new room zone names are
+  meaningless until it is retrained on labelled frames of the new room.
 - **LiDAR:** use `rt/utlidar/cloud_deskewed`, which is in the odometry frame and has the body removed.
   `rt/utlidar/cloud` is in the upside-down sensor frame: the floor looks like an obstacle there.
 - The floor is about 0.31 m below the body origin (`--body-height`; `real_check.py` measures it).
