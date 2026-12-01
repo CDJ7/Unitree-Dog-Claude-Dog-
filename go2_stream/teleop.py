@@ -95,6 +95,9 @@ class Teleop:
         self._auto = None               # (vx, vy, wz, monotonic time) from an autonomous behaviour; expires after deadman_s
         self._using_auto = False
         self.on_manual_input = None     # callable(key): a human pressed a control key (the mission aborts on this)
+        # callable(vx, vy, wz) -> (vx, vy, wz): last say on every command before it is sent (e.g. a LiDAR
+        # proximity guard, main_wifi.py). It may only reduce a command; None = no filter.
+        self.velocity_filter = None
         self.standing = False           # True after R (stand) / rise, False after F / Damp / sit
 
     # ---------------------------------------------------------------- lifecycle
@@ -288,6 +291,9 @@ class Teleop:
                         self._run_action(action)
                         next_t = time.monotonic()
                 vx, vy, wz = self._compute()
+                vf = self.velocity_filter
+                if vf is not None and (vx or vy or wz):
+                    vx, vy, wz = vf(vx, vy, wz)   # an exception here -> StopMove below, like any loop error
                 if vx or vy or wz:
                     code = self._client.Move(vx, vy, wz)
                     moving = True

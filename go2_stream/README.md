@@ -318,3 +318,28 @@ view. The log prints `pose drift X m (limit 0.7)`; it should stay well under the
 3. Stand 1 m from a wall, run the dry run again: it should report `path blocked`.
 4. Live, with `--allow-autonomy --max-speed 0.3`: 3 m of clear floor, chair straight ahead at about 2.5 m, remote in hand,
    a helper ready to hit Space. Press B, watch, abort at the slightest doubt. Then an off-centre chair, then a person.
+
+## 14. Over Wi-Fi through the lab router (`main_wifi.py`)
+
+Camera, LiDAR and the same keyboard driving with no cable on the dog. The SDK/DDS data (`main.py`) is only
+served on the dog's Ethernet port, so this uses the WebRTC link the phone app uses
+(`pip install unitree_webrtc_connect` in `go2venv`; run on the dog on 1 Dec 2026, unitree_webrtc_connect 2.3.0).
+
+**Setup (once per dog).** The dog joins the router in STA mode from the Unitree app. The app needs internet
+during this ("network exception" otherwise) and the lab router has none, so for that step the laptop shares its
+Wi-Fi internet: laptop cable in the router's **WAN** port, `nmcli con up router-uplink` (a NetworkManager profile
+with `ipv4.method shared`). Then: cable back in a **LAN** port, `nmcli con up router-lan` (192.168.0.2 only;
+extra addresses on the same adapter stopped DDS from working on the cable). Close the app (one client at a time).
+
+```bash
+~/go2venv/bin/python main_wifi.py --ip 192.168.0.10     # run it in your own terminal: keys are captured globally
+```
+- Press **R** first: the LiDAR map (`rt/utlidar/voxel_map_compressed`) only arrives while the dog is standing.
+- **Obstacles:** the dog's built-in avoidance has only an on/off switch and stops far from things. While
+  `main_wifi.py` runs it is switched **off** and `proximity_guard.py` blocks moving towards anything within
+  `proximity_guard.gap_m` (10 cm) of the body + `reaction_s` x speed (config.yaml). Turning is blocked when
+  something is inside the circle the body sweeps. Without fresh LiDAR, nothing moves. The built-in avoidance is
+  switched back on at exit (if the app is killed hard, turn it on again in the Unitree app). `--no-guard` leaves
+  it alone. The camera overlay shows the gap on each side (`guard m: F/B/L/R/turn`) and what is blocked.
+- After closing, wait ~20 s before reconnecting (the dog releases the old connection slowly).
+- The firmware's motion mode is `mcf`: the switch to "normal" is refused (code 7004); driving works anyway.

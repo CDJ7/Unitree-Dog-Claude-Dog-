@@ -53,3 +53,19 @@ control:
   initial_repeat_grace_s: 0.75
   loop_stall_s: 0.25          # watchdog sends StopMove if the control loop is this late
   damp_confirm_s: 3.0         # X then Y within this window triggers Damp()
+
+# Wi-Fi teleop only (main_wifi.py): our own LiDAR stop, used INSTEAD of the dog's built-in obstacle avoidance
+# (which has no distance setting and kept too big a gap for a small room). Untested distances: tune in the room.
+proximity_guard:
+  gap_m: 0.10                 # keep this much space between the dog's BODY and anything (not its centre)
+  reaction_s: 0.4             # plus speed x this, for Wi-Fi/LiDAR delay and braking (fixed gaps let the dog
+                              # touch things in the lab, Test2/real_go2/real_config.yaml): 0.25 m/s -> +0.10 m
+  body_front_m: 0.35          # dog footprint from its centre (Go2 ~0.70 x 0.31 m; legs stick out a little)
+  body_rear_m: 0.35
+  body_half_width_m: 0.18
+  z_min: -0.20                # obstacle height band, body frame (floor ~ -0.31 standing): from ~11 cm above the floor
+  z_max: 0.30
+  min_points: 2               # LiDAR voxels needed to count as an obstacle (one stray voxel is ignored)
+  check_turns: true           # block turning when something is inside the circle the body sweeps (+ gap)
+  max_age_s: 1.0              # LiDAR or pose older than this: all motion blocked (stand-up etc. still work)
+  lookahead_m: 2.0
