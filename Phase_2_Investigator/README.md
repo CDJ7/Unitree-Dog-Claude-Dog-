@@ -646,6 +646,7 @@ rule.
 |---|---|---|
 | `python scripts/real_check.py` | Sensor check: pose, LiDAR, floor height, camera, classifier, map snapshot | **No** |
 | `python scripts/record_frames.py --set train` | Full-resolution camera frames + pose + LiDAR map while **you** drive with the remote (data collection) | **No** (no SportClient) |
+| `python scripts/record_zones.py` + `python training/train_room_zones.py` | Teach the zone classifier a new room: label areas with terminal keys while you drive, then retrain with Test 2's recipe; the model is installed for mapping | **No** |
 | `python scripts/map_zones.py --backend real` | Explore the lab autonomously, look around at each stop, build the zone map | **Yes** |
 | `python scripts/goto_zone.py --map <dir> --backend real --zone lab_2` | Relocalise on the map, then walk to the zone | **Yes** |
 
@@ -741,8 +742,8 @@ Test 2 is submitted and frozen: Phase 2 reads and imports from it, and never cha
 | `perception/` | Zone classifier wrapper, stain detector, `models/*.pkl` (committed) |
 | `analysis/` | BPA maths (`bpa/`), mechanism classifier (`classifier/`), close-up measurement, scene report |
 | `real_robot/` | `RealGo2Session`, `Go2Link`, `SimLink`; the real-dog README and the data-collection plan |
-| `scripts/` | `run_sim.sh` and Stage A tools; `real_check`, `record_frames`, `map_zones`, `goto_zone` (Stage R); `investigate`, `reanalyse` (Stage C) |
-| `training/` | COCO dataset builder, stain detector and mechanism classifier training |
+| `scripts/` | `run_sim.sh` and Stage A tools; `real_check`, `record_frames`, `record_zones`, `map_zones`, `goto_zone` (Stage R); `investigate`, `reanalyse` (Stage C) |
+| `training/` | COCO dataset builder, stain detector and mechanism classifier training, new-room zone retraining (`train_room_zones.py`) |
 | `evaluation/` | BPA scoring against ground truth; `results/` (committed figures and JSON) |
 | `tests/` | The pytest suite (99 tests) |
 | `docs/` | Plans, status, Stage A checklist, recording format; `media/` holds the result files and figures quoted here |

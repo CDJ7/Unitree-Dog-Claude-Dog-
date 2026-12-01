@@ -36,6 +36,7 @@ and what comes next. `CLAUDE.md` has the rules; `REPORT.md` has the results and 
 | Data-collection plan | Done (29 Nov) | `real_robot/DATA_COLLECTION.md`: datasets D1–D5, sessions 0–7 split by day, tape-measured ground truth, Roboflow labelling; recorder `scripts/record_frames.py` (sensors only, tested with `--link sim`); sheet templates in `real_robot/lab_data/` |
 | Data walkthrough | Done (30 Nov) | `real_robot/LAB.md`: Session 0 (landmarks, calibration, LAB_PLAN Part 1) is ready now; sessions 1-6 wait for the kit. Calibration sheets `real_robot/print/calibration_sheets.pdf` (`scripts/make_calibration_sheet.py`, A4, checked at true size) |
 | Router connection | Written (1 Dec), **not yet tried on the dog** | Dog cabled into the APEx lab router (CDJ7/APEx-2.0: Netgear R6700v3, 192.168.0.0/24). `real_robot/setup_router_network.sh` (profile `go2-router`: 192.168.123.222/24 primary + 192.168.0.2/24); `real_check.py` "DDS address" line reads `/tmp/cdds.LOG`. New room: zone classifier must be retrained for it (zone names meaningless until then) |
+| New-room zone retraining | Built (1 Dec), **no real data yet** | `scripts/record_zones.py` -> `training/train_room_zones.py` (Test 2 trainer, unchanged) -> `perception/models/room_zones.pt`; tested end to end on simulator/fake runs (`tests/test_room_zones.py`). User: name the areas in `real_robot/room_zones.yaml`, record 5 sessions |
 | README | Rewritten (29 Nov) | Test 2 style: numbered sections, results at a glance, reproduction table |
 
 ## 3. Next steps, in order

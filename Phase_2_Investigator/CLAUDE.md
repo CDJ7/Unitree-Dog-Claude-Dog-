@@ -71,8 +71,12 @@ TurtleBot's setup; just suggest a separate ROS 2 domain (e.g. 30) if both robots
   is cabled into a router LAN port; `real_robot/setup_router_network.sh` gives the laptop's adapter
   192.168.123.222/24 (primary, for CycloneDDS, which binds by interface name) + 192.168.0.2/24, no gateway.
   `real_check.py` reports the DDS address from `/tmp/cdds.LOG`. Both robots use DDS domain 0.
-- **New room (Dec 2026):** the lab classifier knows the old lab's zones only; in the new room zone names are
-  meaningless until it is retrained on labelled frames of the new room.
+- **New room (Dec 2026):** the old lab classifier knows lab_1/lab_2/open_area/shelves only. Retraining:
+  area names in `real_robot/room_zones.yaml`; `scripts/record_zones.py` (sensors only, terminal keys 1..N,
+  Test 2's run layout in `datasets/room_zones/`); `training/train_room_zones.py` runs Test 2's
+  `q1_supervised/train.py` unchanged (by_order split: last run test, second-to-last val), writes
+  `outputs/room_zones/<model>/test_metrics.json` and installs `perception/models/room_zones.pt` (not in git),
+  which `default_real_model()` prefers in `map_zones.py` / `real_check.py`. Walkthrough: `real_robot/LAB.md`.
 - **LiDAR:** use `rt/utlidar/cloud_deskewed`, which is in the odometry frame and has the body removed.
   `rt/utlidar/cloud` is in the upside-down sensor frame: the floor looks like an obstacle there.
 - The floor is about 0.31 m below the body origin (`--body-height`; `real_check.py` measures it).

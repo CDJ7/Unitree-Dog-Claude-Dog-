@@ -17,6 +17,7 @@ follow this.
 | Session | What | Red prints? | Ready now? |
 |---|---|---|---|
 | **0** | Landmarks, camera calibration, LAB_PLAN Part 1 (map + go-to-zone) | **No** (black-and-white calibration sheets only) | **Yes: start here** |
+| **Z** | [Teach the dog the new room's areas](#teaching-the-dog-the-new-rooms-areas-zone-retraining): 5 labelled recordings, then retrain (do the first ones in Session 0, before mapping) | **No** | **Yes** |
 | 1–3 | Stain detector training photos | Yes (the kit) | After Session 0 is sent and the kit arrives |
 | 4 | Validation photos | Yes | After 1–3 |
 | 5 | Held-out test day: search runs | Yes | After 4 |
@@ -179,13 +180,12 @@ done
 ```
 
 ### 0.7 Map the lab and go-to-zone trials (about 1 hour; **the dog moves on its own**)
-> **New room: the zone names won't mean anything yet.** The lab zone classifier
-> (`Test2/results/real_q1/resnet18/best.pt`) learned the *old* lab's zones (lab_1, lab_2, open_area,
-> shelves). In the new room the **LiDAR map, relocalisation and driving all work**, but the zone colours
-> on the map and the go-to-zone *names* don't. Do the mapping runs (steps 3–4) and, for step 5, judge
-> only "did it drive to the place it planned without bumping into anything". Write the new room's areas
-> (the parts the structures divide it into) on the sketch in 0.8: they become the new zone names when
-> the classifier is retrained for this room.
+> **New room: teach the dog the room's areas first.** The old lab model only knows lab_1, lab_2,
+> open_area and shelves. Do [**Teaching the dog the new room's areas**](#teaching-the-dog-the-new-rooms-areas-zone-retraining)
+> (below) before this step: once `training/train_room_zones.py` has installed
+> `perception/models/room_zones.pt`, `map_zones.py` uses it automatically and the map shows your areas.
+> Mapping without it still works (LiDAR map, relocalisation, driving), but the zone colours and names
+> on the map are meaningless.
 
 Follow **[`../LAB_PLAN.md`](../LAB_PLAN.md) Part 1, steps 3–6** exactly: a short map, the full map, the
 go-to-zone trials on the same boot, then the trials after a reboot. Write each trial into
@@ -195,14 +195,91 @@ date,trial,step,start_zone,target,dog_said_arrived,really_in_target,notes
 2026-12-01,1,5,lab_1,lab_2,Y,Y,
 ```
 
-### 0.8 Zone boundaries (10 min)
-On the sketch from 0.1, draw where lab_1, lab_2, open_area and shelves begin and end, and measure each
-boundary's x / y from `O` (2–4 points per boundary). Add them to the sketch photo. This lets me score the
+### 0.8 Area boundaries (10 min)
+On the sketch from 0.1, draw where each of the room's areas (the names in `real_robot/room_zones.yaml`)
+begins and ends, and measure each boundary's x / y from `O` (2–4 points per boundary). Add them to the sketch photo. This lets me score the
 dog's zone map cell by cell, as in simulation.
 
 ### 0.9 End of Session 0
 Do the [end-of-session steps](#end-of-every-session-15-minutes). Then **tell me Session 0 is done**. I
 use the calibration to build the floor-plane positions, and generate the stain-print kit.
+
+---
+
+## Teaching the dog the new room's areas (zone retraining)
+
+The dog's map gets its zone names from a camera classifier (a ResNet18, the same recipe as Test 2's lab
+model). For the new room it learns from frames you label while driving. **No red prints. The dog never
+moves by itself: you drive with the remote.**
+
+| Step | What | Time |
+|---|---|---|
+| A | Name the areas (once) | 5 min |
+| B | Record 5 labelled sessions, ideally on different visits | 10–15 min each |
+| C | Train and test | 15–40 min on the laptop |
+| D | Map the room with the new model, then go-to-zone trials | as LAB_PLAN steps 4–6 |
+
+### A. Name the areas (once, before the first recording)
+1. Decide the areas the room's structures divide it into, typically 3–6. Each should be a place you'd
+   send the dog to, and look different from the others.
+2. Open `real_robot/room_zones.yaml` and replace `area_1, area_2, ...` in `classes:` with your names, in
+   the order of the keys 1, 2, 3, ... (short, lowercase, no spaces: e.g. `[entrance, bench_side,
+   back_corner, workbench]`).
+3. Commit it (`git add real_robot/room_zones.yaml && git commit -m "Room areas"`). **Don't reorder the
+   names after the first recording**: recordings store the key number.
+
+### B. Record (5 sessions)
+```bash
+python scripts/record_zones.py --notes "zones 1, morning, lights on" 2>&1 | tee logs/zones_1.log
+```
+- It saves 5 frames per second **while an area key is active**, into `datasets/room_zones/run_000`,
+  `run_001`, ... (one run per command).
+- **Keys, in the terminal:** `1`..`N` = the dog is now standing in that area; `0` = between areas /
+  don't save; `p` = pause; `q` = finish.
+- **Label by where the dog stands, not by what it sees.** Press the area's key as the dog's body
+  crosses into it; press `0` while it's in a doorway or on a boundary.
+- **In every area:** walk its whole floor, and turn a **full circle slowly** at 2–3 spots, so it sees the
+  area from every direction (looking out of an area into the next one is exactly what confused Test 2).
+- **Aim for similar amounts per area.** The status line shows the count per area. 200–400 frames per
+  area per session is plenty (about 1 minute of driving per area).
+- **Make the sessions different:** another time of day, blinds open/closed, a different route and start
+  area, people's bags and chairs wherever they happen to be.
+
+**How the sessions are used:** the **last** run is the test session (never trained on), the
+**second-to-last** chooses the best epoch, all earlier runs train (Test 2's rule: whole sessions, so
+near-identical neighbouring frames never leak into the test). So **make the last two sessions normal,
+complete ones that visit every area.** At least 3 runs are needed; 5 is better (Test 2 used 5).
+
+A bad recording (wrong key held for a while, the dog fell): delete that run folder right away, before
+recording the next one, so the numbering stays in order.
+
+### C. Train and test
+```bash
+python training/train_room_zones.py --check                        # runs, frames per area, the split
+python training/train_room_zones.py 2>&1 | tee logs/train_zones.log
+```
+- `--check` warns if an area is missing from training, validation or test: record that area again.
+- Training uses Test 2's code unchanged (ImageNet ResNet18 fine-tuned, 8 epochs, the best validation
+  macro-F1 kept). The first run downloads the ImageNet weights once (needs internet: keep the school
+  Wi-Fi on). It uses `PHASE2_THREADS` CPU threads (default 2; `export PHASE2_THREADS=6` if the laptop is
+  free).
+- It prints the **test session** score (accuracy, macro-F1, recall per area, against always guessing the
+  biggest area) and writes `outputs/room_zones/resnet18/test_metrics.json`.
+- It installs the model as `perception/models/room_zones.pt` (not in git, 45 MB).
+  `real_check.py` and `map_zones.py` use it from then on (`--model` overrides).
+
+**What's good enough:** Test 2's lab model scored 0.814 on its held-out session. An area with recall
+much below the others usually means it looks like a neighbour from inside: record more of it, turning
+in place, and retrain (each retrain uses all the runs).
+
+### D. Use it
+1. `python scripts/real_check.py`: the zone classifier line should name the area the dog stands in.
+2. Map the room again (LAB_PLAN step 4): the map now shows your areas.
+3. Go-to-zone trials with your area names (LAB_PLAN steps 5–6):
+   `python scripts/goto_zone.py --map outputs/zone_map/real_<time> --list`.
+
+**Send me:** `outputs/room_zones/resnet18/test_metrics.json`, `history.json` and `train_config.json`,
+`logs/train_zones.log`, the new `zone_map.png`, and the go-to-zone sheet.
 
 ---
 
