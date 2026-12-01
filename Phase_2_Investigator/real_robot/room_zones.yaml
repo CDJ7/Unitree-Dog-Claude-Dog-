@@ -9,7 +9,7 @@
 #   2 area_2
 #   3 area_3
 #   4 area_4
-classes: [area_1, area_2, area_3, area_4]
+classes: [zone_1, zone_2, zone_3, zone_4]   # Room 101: yellow, blue, red, cyan (real_robot/room101/zones.yaml)
 
 seed: 6010
 data_dir: ../Phase_2_Investigator/datasets/room_zones   # record_zones.py writes run_000, run_001, ... here (git-ignored)
