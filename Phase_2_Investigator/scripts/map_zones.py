@@ -73,7 +73,8 @@ def main():
     from sim_env.launch import add_sim_args
     ap = add_sim_args(argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter))
     ap.add_argument("--backend", choices=["sim", "real"], default="sim")
-    ap.add_argument("--model", help="zone classifier checkpoint (default: sim or real Test 2 model)")
+    ap.add_argument("--model", help="zone classifier checkpoint (default: sim model, or the new room's "
+                    "perception/models/room_zones.pt, else Test 2's lab model)")
     ap.add_argument("--max-time", type=float, default=900.0, help="seconds of robot time")
     ap.add_argument("--no-fill-in", action="store_true", help="skip the viewpoint coverage phase")
     ap.add_argument("--spacing", type=float, default=1.0, help="metres between look-around viewpoints")
@@ -90,7 +91,7 @@ def main():
 
     from mapping.mapper import ZoneMapper
     from navigation.explorer import Navigator
-    from perception.zone_classifier import REAL_MODEL, SIM_MODEL, ZoneClassifier
+    from perception.zone_classifier import SIM_MODEL, ZoneClassifier, default_real_model
 
     if a.backend == "sim":
         from sim_env.launch import session_from_args
@@ -107,11 +108,11 @@ def main():
         from real_robot.session import RealGo2Session
         sim = RealGo2Session.from_args(a)
         name = "real_" + time.strftime("%Y%m%d_%H%M%S")
-        model = Path(a.model) if a.model else (SIM_MODEL if a.link == "sim" else REAL_MODEL)
+        model = Path(a.model) if a.model else (SIM_MODEL if a.link == "sim" else default_real_model())
         if not model.exists():
             sim.close()
-            raise SystemExit(f"Zone classifier not found: {model}\nCopy the lab model (best.pt, trained in Test 2 on the "
-                             "lab laptop; not in git) to that path, or pass --model <path>.")
+            raise SystemExit(f"Zone classifier not found: {model}\nNew room: train it with training/train_room_zones.py. "
+                             "Old lab: copy Test 2's best.pt (not in git) to that path. Or pass --model <path>.")
     out = Path(a.out or ROOT / "outputs" / "zone_map" / name)
     out.mkdir(parents=True, exist_ok=True)
     clf = ZoneClassifier(model)

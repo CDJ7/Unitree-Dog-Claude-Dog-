@@ -3,8 +3,10 @@
 Checkpoints (ResNet18 fine-tuned from ImageNet, see Test2/REPORT.md sections 5 and 7):
   ../Test2/results/q1/resnet18/best.pt        simulation, house 185: victim_area, bed_area, lounge_area,
                                               desk_entry_area, bathroom (in git)
-  ../Test2/results/real_q1/resnet18/best.pt   the real lab: lab_1, lab_2, open_area, shelves
+  ../Test2/results/real_q1/resnet18/best.pt   the old lab: lab_1, lab_2, open_area, shelves
                                               (trained on the lab laptop; not in git)
+  perception/models/room_zones.pt             the new room (Dec 2026): training/train_room_zones.py
+                                              (not in git); preferred by default_real_model() once it exists
 Preprocessing is the one used in training: a 16:9 real Go2 frame is first cropped to its centred 4:3
 window and resized to 320 x 240 (as Test2 record_real.py saved it); then resize to the checkpoint's
 image_hw, RGB, ImageNet normalisation.
@@ -19,8 +21,14 @@ import numpy as np
 PHASE2 = Path(__file__).resolve().parents[1]
 SIM_MODEL = PHASE2.parent / "Test2/results/q1/resnet18/best.pt"
 REAL_MODEL = PHASE2.parent / "Test2/results/real_q1/resnet18/best.pt"
+ROOM_MODEL = PHASE2 / "perception/models/room_zones.pt"     # the new room (training/train_room_zones.py; not in git)
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+
+def default_real_model():
+    """The checkpoint for the real dog: the new room's model once trained, else Test 2's lab model."""
+    return ROOM_MODEL if ROOM_MODEL.exists() else REAL_MODEL
 
 
 def center43(img):

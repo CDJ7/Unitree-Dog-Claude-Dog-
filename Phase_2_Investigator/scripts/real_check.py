@@ -96,15 +96,15 @@ def main():
     if cam is not None:
         import cv2
         cv2.imwrite(str(out / "frame.jpg"), cv2.cvtColor(cam.rgb, cv2.COLOR_RGB2BGR))
-        from perception.zone_classifier import REAL_MODEL, SIM_MODEL, ZoneClassifier
-        model = Path(a.model or (SIM_MODEL if a.link == "sim" else REAL_MODEL))
+        from perception.zone_classifier import SIM_MODEL, ZoneClassifier, default_real_model
+        model = Path(a.model or (SIM_MODEL if a.link == "sim" else default_real_model()))
         if model.exists():
             clf = ZoneClassifier(model)
             p = clf(cam.rgb)
             zone = (clf.classes[int(np.argmax(p))], round(float(p.max()), 3))
             check("zone classifier", True, f"{model.name}: camera sees {zone[0]} ({zone[1]})")
         else:
-            check("zone classifier", False, f"{model} not found (copy best.pt there; it is not in git)")
+            check("zone classifier", False, f"{model} not found (new room: training/train_room_zones.py; old lab: copy Test 2 best.pt there)")
     from mapping.zone_map import ZoneMap
     import cv2
     img = ZoneMap(grid, ["-"]).image(np.array(poses)[:, :2], robot=s.state().pose2d)

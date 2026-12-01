@@ -21,6 +21,7 @@ are files (PNG map, JSON, MP4) that you, or Claude Code in the terminal, can ope
 | `python scripts/real_check.py` | Sensor check: pose, LiDAR, floor height, camera, classifier, map snapshot | **No** |
 | `python scripts/map_zones.py --backend real` | Explore the lab autonomously, look around at each stop, build the zone map | **Yes** |
 | `python scripts/goto_zone.py --map <dir> --list` | List the zones on a map | No |
+| `python scripts/record_zones.py` | Record zone-labelled frames in the new room (terminal keys 1..N) while you drive with the remote; then `training/train_room_zones.py` retrains the zone classifier ([`LAB.md`](LAB.md)) | **No** (you drive) |
 | `python scripts/record_frames.py --set train` | Record full-resolution frames + pose while you drive with the remote ([`DATA_COLLECTION.md`](DATA_COLLECTION.md)) | **No** (you drive) |
 | `python scripts/goto_zone.py --map <dir> --backend real --zone lab_2` | Find itself on the map, then walk to the zone | **Yes** |
 
