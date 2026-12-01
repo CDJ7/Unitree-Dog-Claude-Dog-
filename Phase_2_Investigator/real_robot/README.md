@@ -59,6 +59,20 @@ python -m pytest -q tests/test_zone_map.py tests/test_localize.py tests/test_rea
 
 ## 2. Connect the dog (each session)
 
+**Through the APEx lab router (current setup, Dec 2026):** the dog and the laptop are both cabled into
+LAN ports on the Netgear router the TurtleBot uses (192.168.0.0/24, no internet). The dog keeps its fixed
+192.168.123.161, so the laptop's adapter carries both subnets in one profile, the dog's first:
+```bash
+real_robot/setup_router_network.sh detect             # find the adapter
+real_robot/setup_router_network.sh add <iface>       # once: profile "go2-router" = 192.168.123.222/24 + 192.168.0.2/24, no gateway
+real_robot/setup_router_network.sh up                # each session; prints PASS/FAIL for address, router, dog
+```
+The Unitree SDK binds CycloneDDS to the interface by name and uses its primary address, which is why
+192.168.123.222 is listed first. `real_check.py` shows the address actually used ("DDS address"). The Go2
+and the TurtleBot both use DDS domain 0: keep the TurtleBot's ROS off during dog sessions.
+
+**Or a cable straight from the dog to the laptop** (Test 1 / Test 2 setup):
+
 1. Plug the Ethernet cable into the dog (Go2 EDU) and the laptop. Power on the dog and wait until it stands.
 2. Give the laptop 192.168.123.222 on that port. Test 1's script does it:
    ```bash

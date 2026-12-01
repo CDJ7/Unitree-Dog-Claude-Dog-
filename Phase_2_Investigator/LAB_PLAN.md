@@ -68,6 +68,9 @@ python scripts/map_zones.py --backend real --link sim --max-time 120
 
 ## Step 1: connect the dog
 
+> **Using the APEx lab router?** Follow [`real_robot/LAB.md`](real_robot/LAB.md) "Connect the dog" instead of
+> steps 3–4 below (`real_robot/setup_router_network.sh`).
+
 1. Clear the floor: no loose cables or bags. Tell people in the room.
 2. Power on the dog and wait until it stands (about 1 min).
 3. Plug in the Ethernet cable between the dog and the laptop.
