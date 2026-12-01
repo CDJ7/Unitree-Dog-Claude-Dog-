@@ -66,6 +66,9 @@ python scripts/map_zones.py --backend real --link sim --max-time 120
 **If the laptop also runs the TurtleBot:** put the TurtleBot's terminal on its own ROS 2 domain
 (`export ROS_DOMAIN_ID=30`). Phase 2 uses at most 2 CPU threads (`PHASE2_THREADS`).
 
+> **In Room 101?** The map and zones are ready: see [`real_robot/LAB.md`](real_robot/LAB.md), section
+> "Room 101". Steps 3–4 (mapping) are optional there; steps 5–6 use `--map outputs/zone_map/room101`.
+
 ## Step 1: connect the dog
 
 > **Using the APEx lab router?** Follow [`real_robot/LAB.md`](real_robot/LAB.md) "Connect the dog" instead of

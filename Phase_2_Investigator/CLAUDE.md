@@ -77,6 +77,12 @@ TurtleBot's setup; just suggest a separate ROS 2 domain (e.g. 30) if both robots
   `q1_supervised/train.py` unchanged (by_order split: last run test, second-to-last val), writes
   `outputs/room_zones/<model>/test_metrics.json` and installs `perception/models/room_zones.pt` (not in git),
   which `default_real_model()` prefers in `map_zones.py` / `real_check.py`. Walkthrough: `real_robot/LAB.md`.
+- **Room 101 (the new room):** a ready map from APEx-2.0 (`real_robot/room101/`, room frame, 5 cm) with the user's 4
+  zones digitised (`zones.yaml`: zone_1 yellow, zone_2 blue, zone_3 red, zone_4 cyan) and a start spot (1 m in
+  front of the TurtleBot dock, facing away). `scripts/import_room_map.py` -> `outputs/zone_map/room101` (ZoneMap
+  with fixed polygon zones, `ZoneMap.set_polygons`). `goto_zone.py` / `record_zones.py --map` relocalise with
+  the start hint (`localize.align(hint=)`; refuses if the whole-map fit is clearly better elsewhere: the room
+  is nearly symmetric). Go-to-zone there needs no classifier; `record_zones.py --map` labels frames from the pose.
 - **LiDAR:** use `rt/utlidar/cloud_deskewed`, which is in the odometry frame and has the body removed.
   `rt/utlidar/cloud` is in the upside-down sensor frame: the floor looks like an obstacle there.
 - The floor is about 0.31 m below the body origin (`--body-height`; `real_check.py` measures it).

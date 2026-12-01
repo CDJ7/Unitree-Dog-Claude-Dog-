@@ -17,13 +17,46 @@ follow this.
 | Session | What | Red prints? | Ready now? |
 |---|---|---|---|
 | **0** | Landmarks, camera calibration, LAB_PLAN Part 1 (map + go-to-zone) | **No** (black-and-white calibration sheets only) | **Yes: start here** |
-| **Z** | [Teach the dog the new room's areas](#teaching-the-dog-the-new-rooms-areas-zone-retraining): 5 labelled recordings, then retrain (do the first ones in Session 0, before mapping) | **No** | **Yes** |
+| **R** | [Room 101: the map and zones are ready](#room-101-the-map-and-the-zones-are-ready): go-to-zone straight away | Yes (go-to-zone) | **Yes** |
+| **Z** | [Teach the dog the new room's areas](#teaching-the-dog-the-new-rooms-areas-zone-retraining): 5 recordings, labelled automatically in Room 101, then retrain | **No** | **Yes** |
 | 1–3 | Stain detector training photos | Yes (the kit) | After Session 0 is sent and the kit arrives |
 | 4 | Validation photos | Yes | After 1–3 |
 | 5 | Held-out test day: search runs | Yes | After 4 |
 | 6 | Close-ups for analysis | Yes (analysis sheets) | After 5 |
 
 ---
+
+## Room 101: the map and the zones are ready
+
+The room already has a LiDAR map: APEx-2.0's Room 101 map (CAD walls + TurtleBot SLAM, 96 % of the
+floor seen; copied into `real_robot/room101/`). Your zone drawing is digitised on it
+(`real_robot/room101/zones.yaml`): **zone_1 yellow, zone_2 blue, zone_3 red, zone_4 cyan.**
+So the dog doesn't have to build a map first: it finds itself on this one and drives to the zones.
+
+**Once on the laptop** (and again whenever `zones.yaml` changes):
+```bash
+python scripts/import_room_map.py            # -> outputs/zone_map/room101: open zone_map.png and check the zones
+```
+
+**The start spot:** put the dog **1 m in front of the TurtleBot dock, facing away from the dock** (into
+the room). Every run that uses the map starts there: the dog turns one full circle and matches its
+LiDAR to the map. The room is nearly mirror-symmetric, so the start spot is how it knows which way
+round it is. If the dog isn't there, it says so and refuses to drive. (`--start X Y YAW_DEG` gives
+another spot in room coordinates; `--start` with no numbers searches the whole map.)
+
+| Command | What it does | Dog moves? |
+|---|---|---|
+| `python scripts/goto_zone.py --map outputs/zone_map/room101 --list` | The zones, their areas and goal points | No |
+| `python scripts/goto_zone.py --map outputs/zone_map/room101 --backend real --zone 1 3 4 2` | Turns a full circle at the start spot to find itself, then walks to zone 1, 3, 4, 2 in turn | **Yes** |
+| `python scripts/record_zones.py --map outputs/zone_map/room101 --notes "..."` | Records camera frames **labelled automatically** with the zone the dog stands in (you drive with the remote) | **No** (you drive) |
+
+- **Go-to-zone in Room 101 needs no camera classifier:** the drawn zones decide where each zone is and
+  whether the dog arrived. (Once you've trained the room classifier, it also adds a camera check on
+  arrival.)
+- **The TurtleBot:** keep it off (DDS domain 0, see "Connect the dog") and treat its dock as an
+  obstacle. The dog never needs to go onto the dock.
+- **LAB_PLAN steps 3–4 (the dog maps the room itself)** are optional here. Still worth one run, as a
+  test of the dog's own mapping against this map.
 
 ## First time on this laptop (once, about 30 minutes)
 
@@ -112,8 +145,11 @@ python scripts/record_frames.py --set <train|valid|test|calib|analysis> --notes 
 ### 0.1 Mark the lab frame (15 min, once)
 **New room (Dec 2026):** the room is divided by fixed structures, so use their corners and ends as the
 landmarks: they are easy to measure and the LiDAR sees them well.
-1. Pick an origin: a **wall or structure corner the LiDAR can see**, near the door. Put a tape cross on
-   the floor there and write `O` on it.
+1. **Room 101:** use the map's own frame, so everything lines up with the dog's map: `O` = the room's
+   (0, 0) corner, the **lower-left corner** in the map picture (where the glass end wall meets the long
+   wall with the two pairs of doors); x runs along that long wall, y along the end wall (APEx
+   `Connor_Room101/README.md`). Other rooms: pick a **wall or structure corner the LiDAR can see**, near
+   the door. Put a tape cross on the floor there and write `O` on it.
 2. Pick the x-axis: along one straight wall from `O`. Put a tape mark on the floor along that wall,
    exactly **3.00 m** from `O`, labelled `X3`. y points into the room.
 3. Measure 4–6 more **landmarks** that never move and that the LiDAR sees: other wall corners, pillar
@@ -180,7 +216,10 @@ done
 ```
 
 ### 0.7 Map the lab and go-to-zone trials (about 1 hour; **the dog moves on its own**)
-> **New room: teach the dog the room's areas first.** The old lab model only knows lab_1, lab_2,
+> **Room 101:** the map and zones are ready ([Room 101](#room-101-the-map-and-the-zones-are-ready)): go-to-zone
+> works without mapping, so steps 3–4 are optional. For go-to-zone use `--map outputs/zone_map/room101`.
+>
+> **Another new room: teach the dog the room's areas first.** The old lab model only knows lab_1, lab_2,
 > open_area and shelves. Do [**Teaching the dog the new room's areas**](#teaching-the-dog-the-new-rooms-areas-zone-retraining)
 > (below) before this step: once `training/train_room_zones.py` has installed
 > `perception/models/room_zones.pt`, `map_zones.py` uses it automatically and the map shows your areas.
@@ -219,25 +258,39 @@ moves by itself: you drive with the remote.**
 | C | Train and test | 15–40 min on the laptop |
 | D | Map the room with the new model, then go-to-zone trials | as LAB_PLAN steps 4–6 |
 
-### A. Name the areas (once, before the first recording)
-1. Decide the areas the room's structures divide it into, typically 3–6. Each should be a place you'd
-   send the dog to, and look different from the others.
-2. Open `real_robot/room_zones.yaml` and replace `area_1, area_2, ...` in `classes:` with your names, in
-   the order of the keys 1, 2, 3, ... (short, lowercase, no spaces: e.g. `[entrance, bench_side,
-   back_corner, workbench]`).
-3. Commit it (`git add real_robot/room_zones.yaml && git commit -m "Room areas"`). **Don't reorder the
-   names after the first recording**: recordings store the key number.
+### A. The areas' names
+**Room 101: done.** They are `zone_1` (yellow), `zone_2` (blue), `zone_3` (red), `zone_4` (cyan), in
+`classes:` of `real_robot/room_zones.yaml` and in `real_robot/room101/zones.yaml`. To rename one, change
+it in **both** files, then rerun `python scripts/import_room_map.py`. **Don't reorder the names after the
+first recording**: recordings store the zone number.
+
+(Another room without a map: put one name per area in `classes:`, in the order of the keys 1, 2, 3, ...)
 
 ### B. Record (5 sessions)
+**Room 101: automatic labels from the map** (recommended):
 ```bash
-python scripts/record_zones.py --notes "zones 1, morning, lights on" 2>&1 | tee logs/zones_1.log
+python scripts/record_zones.py --map outputs/zone_map/room101 --notes "zones 1, morning, lights on" 2>&1 | tee logs/zones_1.log
 ```
+1. Put the dog at the start spot (1 m in front of the TurtleBot dock, facing away from it).
+2. When asked, **turn the dog one full circle slowly with the remote** (about 15 s), then press Enter. It
+   prints `[relocalise] ... OK` with its position on the map, or refuses (wrong spot: move it, re-run).
+3. Drive around. Each frame is labelled with the zone the dog **stands** in on the map; outside the four
+   zones nothing is saved. The status line shows `AUTO`, the zone and the counts.
+4. Every 2 s it checks the live LiDAR against the map. If the fit drops (odometry drift, people around
+   the dog) it shows `DRIFT?` and stops saving until the fit is back. If it stays, finish (`q`) and start
+   a new run from the start spot.
+5. Keys still work: `1`..`4` force a zone, `a` goes back to automatic, `0` = don't save, `p` = pause,
+   `q` = finish.
+
+**Without a map (keys only):** `python scripts/record_zones.py --notes "..."`. Then you label:
 - It saves 5 frames per second **while an area key is active**, into `datasets/room_zones/run_000`,
   `run_001`, ... (one run per command).
 - **Keys, in the terminal:** `1`..`N` = the dog is now standing in that area; `0` = between areas /
   don't save; `p` = pause; `q` = finish.
 - **Label by where the dog stands, not by what it sees.** Press the area's key as the dog's body
   crosses into it; press `0` while it's in a doorway or on a boundary.
+
+**Either way:**
 - **In every area:** walk its whole floor, and turn a **full circle slowly** at 2–3 spots, so it sees the
   area from every direction (looking out of an area into the next one is exactly what confused Test 2).
 - **Aim for similar amounts per area.** The status line shows the count per area. 200–400 frames per

@@ -31,7 +31,7 @@ import sim_env  # noqa: E402,F401
 import numpy as np  # noqa: E402
 
 
-def relocalize(sim, zm, log=print, rate=0.5):
+def relocalize(sim, zm, log=print, rate=0.5, hint=None):
     """Look around with a throwaway map, then align the LiDAR points to the saved map."""
     from mapping.localize import align
     from navigation.explorer import Navigator
@@ -49,9 +49,9 @@ def relocalize(sim, zm, log=print, rate=0.5):
     tmp.tick(0, 0, 0)
     p = np.vstack(pts) if pts else np.zeros((0, 2))
     x, y, _, yaw, _ = sim.link.pose()
-    res = align(zm.grid, p, (x, y), yaw)
+    res = align(zm.grid, p, (x, y), yaw, hint=hint)
     log(f"[relocalise] {res['points']} points, score {res['score']:.2f} -> on the map at "
-        f"({res['x']:.2f}, {res['y']:.2f}), heading {np.degrees(res['yaw']):.0f} deg: {'OK' if res['ok'] else 'NOT TRUSTED'}")
+        f"({res['x']:.2f}, {res['y']:.2f}), heading {np.degrees(res['yaw']):.0f} deg: {'OK' if res['ok'] else 'NOT TRUSTED'}" + (f": {res['why']}" if res.get("why") else ""))
     if res["ok"]:
         sim.set_map_transform(res["dx"], res["dy"], res["dyaw"])
     return res
@@ -69,7 +69,11 @@ def main():
     ap.add_argument("--odom-offset", nargs=3, type=float, metavar=("DX", "DY", "DYAW_DEG"),
                     help="--backend real --link sim: pretend the dog booted elsewhere (tests relocalisation)")
     ap.add_argument("--update-map", action="store_true", help="save the map with the new evidence afterwards")
-    ap.add_argument("--model", help="zone classifier checkpoint (default: the one the map was built with)")
+    ap.add_argument("--model", help="zone classifier checkpoint (default: the one the map was built with; an "
+                    "imported map with drawn zones needs none, then the arrival camera check is skipped)")
+    ap.add_argument("--start", nargs="*", type=float, metavar="X Y YAW_DEG [RADIUS_M MAX_DYAW_DEG]",
+                    help="where the dog starts on the map, for relocalisation (default: the map's start_hint, if any; "
+                         "radius 1.0 m, heading within 40 deg). --start with no numbers: search the whole map")
     ap.add_argument("--house", default="scenesmith_house_185")
     add_real_args(ap)
     a = ap.parse_args()
@@ -90,6 +94,9 @@ def main():
                                              if r else "not on this map"))
         return
     targets = [zm.classes[int(z) - 1] if z.isdigit() else z for z in a.zone]
+    if a.random is not None and not a.env:     # as map_zones.py: --random alone would pick another house
+        from sim_env.scenarios.random_sim import write_random
+        a.scenario, a.random = str(write_random(a.random, env=a.house)), None
     for t in targets:
         if t not in regions:
             raise SystemExit(f"zone '{t}' is not on this map (zones: {', '.join(regions)})")
@@ -119,12 +126,25 @@ def main():
         if a.backend == "real" or a.relocalize:
             if not hasattr(sim, "set_map_transform"):
                 raise SystemExit("--relocalize needs --backend real (the sim session is always in the map frame)")
-            res = relocalize(sim, zm)
+            hint = None
+            if a.start is None and meta.get("start_hint"):
+                h = meta["start_hint"]
+                a.start = [h["x"], h["y"], h["yaw_deg"], h.get("radius_m", 1.0), h.get("max_dyaw_deg", 40.0)]
+            if a.start:
+                if len(a.start) not in (3, 5):
+                    raise SystemExit("--start takes X Y YAW_DEG, or X Y YAW_DEG RADIUS_M MAX_DYAW_DEG")
+                st = list(a.start) + ([1.0, 40.0] if len(a.start) == 3 else [])
+                hint = (st[0], st[1], np.radians(st[2]), st[3], np.radians(st[4]))
+                print(f"[relocalise] start hint: within {st[3]} m of ({st[0]}, {st[1]}), heading {st[2]} +- {st[4]} deg")
+            res = relocalize(sim, zm, hint=hint)
             result["relocalisation"] = res
             if not res["ok"]:
                 raise SystemExit("Could not find the dog on this map (score too low). Start it somewhere the map "
                                  "covers well, away from people and moved furniture, and try again.")
-        clf = ZoneClassifier(a.model or meta.get("model"))
+        model = a.model or meta.get("model")
+        clf = ZoneClassifier(model) if model and Path(model).exists() else None
+        if clf is None:
+            print("[goto] no zone classifier: the map's drawn zones decide arrival; no camera check")
         nav = Navigator(sim, grid=zm.grid, verbose=True)
         if hasattr(sim, "safety_config"):                     # real dog: larger stop / slow distances
             nav.safety.cfg = sim.safety_config
@@ -135,7 +155,8 @@ def main():
             t0 = sim.time
             ok = nav.go_to(goal, timeout=240.0, tol=0.6, final_tol=0.25)
             st = sim.state()
-            mapper.look_around()
+            if clf is not None:
+                mapper.look_around()
             votes = Counter(int(np.argmax(p)) for p in mapper.recent)
             seen = zm.classes[votes.most_common(1)[0][0]] if votes else None
             on_map = zm.zone_at(st.position[:2])[0]

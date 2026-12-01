@@ -38,6 +38,22 @@ class ZoneMap:
         self.psum = np.zeros((self.hb,) + self.shape + (len(self.classes),), np.float32)
         self.n = np.zeros((self.hb,) + self.shape, np.float32)
         self.frames = 0
+        self.fixed = None          # zone index per grid cell (-1 = none) when zones are given as polygons
+
+    def set_polygons(self, polygons):
+        """Fix the zones from polygons {name: [[x, y], ...]} in the map frame (e.g. drawn on a known map).
+        Camera votes are still collected, but labels() then returns these zones instead of the flood fill."""
+        from matplotlib.path import Path as MplPath
+        g = self.grid
+        rr, cc = np.indices(g.shape)
+        xy = g.to_xy(rr.ravel(), cc.ravel())
+        fixed = np.full(g.shape, -1, np.int16)
+        for name, poly in polygons.items():
+            if name not in self.classes:
+                raise ValueError(f"zone '{name}' is not one of {self.classes}")
+            inside = MplPath(np.asarray(poly, float)).contains_points(xy).reshape(g.shape)
+            fixed[inside & (fixed < 0)] = self.classes.index(name)
+        self.fixed = fixed
 
     # ------------------------------------------------------------ evidence
     def _cell(self, xy):
@@ -89,6 +105,9 @@ class ZoneMap:
         """Zone index per occupancy-grid cell (-1 = not free or not labelled) and confidence."""
         g = self.grid
         free = g.free()
+        if self.fixed is not None:
+            lab = np.where(free, self.fixed, -1).astype(int)
+            return lab, (lab >= 0).astype(float)
         lab_c, conf_c = self.coarse()
         rr, cc = np.indices(g.shape)
         rc = np.minimum((rr * g.res / self.cell).astype(int), self.shape[0] - 1)
@@ -120,6 +139,14 @@ class ZoneMap:
         g = self.grid
         lab, conf = labelled if labelled is not None else self.labels()
         clear = g.obstacle_distance()
+        reach = None
+        if self.fixed is not None:
+            # drawn zones can contain free pockets the dog can't get to (behind furniture): goals only on the
+            # largest connected floor area with room for the dog's body (the planner's 0.32 m radius)
+            from scipy.ndimage import label as cc_label
+            comp, ncomp = cc_label(g.free() & (clear > 0.32))
+            if ncomp:
+                reach = comp == (1 + int(np.argmax(np.bincount(comp.ravel())[1:])))
         out = {}
         for k, name in enumerate(self.classes):
             m = lab == k
@@ -128,6 +155,9 @@ class ZoneMap:
             inner = distance_transform_edt(m) * g.res               # distance to the zone's edge
             score = np.minimum(inner, clear) * m
             ok = m & (clear >= min_clear)
+            if reach is not None and (ok & reach).any():
+                ok &= reach
+                score = score * reach
             r, c = np.unravel_index(int(np.argmax(np.where(ok, score, -1) if ok.any() else score)), m.shape)
             rr, cc = np.nonzero(m)
             tagged = conf[m] > 0
@@ -175,7 +205,8 @@ class ZoneMap:
         g = self.grid
         np.savez_compressed(out / "map.npz", logodds=g.logodds, seen=g.seen, low_hits=g.low_hits, origin=g.origin,
                             res=g.res, z=np.array([g.z_min, g.z_max]), psum=self.psum, n=self.n,
-                            path=np.asarray(path_xy if path_xy is not None else np.zeros((0, 2))))
+                            path=np.asarray(path_xy if path_xy is not None else np.zeros((0, 2))),
+                            **({"fixed": self.fixed} if self.fixed is not None else {}))
         meta = {"classes": self.classes, "cell": self.cell, "radius": self.radius, "heading_bins": self.hb,
                 "min_frames": self.min_frames, "frames": self.frames, "regions": self.regions()}
         meta.update(extra or {})
@@ -198,4 +229,6 @@ class ZoneMap:
         g.keepout = np.zeros(g.shape, bool)
         zm = cls(g, meta["classes"], meta["cell"], meta["radius"], meta["heading_bins"], meta["min_frames"])
         zm.psum, zm.n, zm.frames = d["psum"], d["n"], meta["frames"]
+        if "fixed" in d.files:
+            zm.fixed = d["fixed"]
         return zm, d["path"]
