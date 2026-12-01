@@ -1,0 +1,217 @@
+{
+ "what": "stain-region positions without camera depth (floor plane / emulated LiDAR) vs the rendered-depth position, dog-like 1280x720 views (camera level at 0.41 m, 100 deg horizontal FOV), hand-made scenarios; perfect camera pose and intrinsics unless stated",
+ "scenarios": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5"
+ ],
+ "views_per_scenario": 40,
+ "detector_threshold": 0.25,
+ "regions": 1606,
+ "wall_s": 104.7,
+ "floor": {
+  "regions": 478,
+  "method_chosen": {
+   "floor": 477,
+   "lidar": 1,
+   "none": 0
+  },
+  "locate_error": {
+   "n": 478,
+   "median_m": 0.002,
+   "p90_m": 0.003,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 281,
+     "median_m": 0.002,
+     "p90_m": 0.002
+    },
+    "1.0-2.0 m": {
+     "n": 193,
+     "median_m": 0.003,
+     "p90_m": 0.004
+    },
+    "2.0-3.0 m": {
+     "n": 4,
+     "median_m": 0.006,
+     "p90_m": 0.008
+    },
+    "3.0-5.0 m": {
+     "n": 0
+    }
+   }
+  },
+  "floor_plane_error": {
+   "n": 478,
+   "median_m": 0.002,
+   "p90_m": 0.003,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 281,
+     "median_m": 0.002,
+     "p90_m": 0.002
+    },
+    "1.0-2.0 m": {
+     "n": 193,
+     "median_m": 0.003,
+     "p90_m": 0.004
+    },
+    "2.0-3.0 m": {
+     "n": 4,
+     "median_m": 0.006,
+     "p90_m": 0.008
+    },
+    "3.0-5.0 m": {
+     "n": 0
+    }
+   }
+  },
+  "floor_plane_error_pitch_off_1deg": {
+   "n": 478,
+   "median_m": 0.036,
+   "p90_m": 0.075,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 281,
+     "median_m": 0.03,
+     "p90_m": 0.038
+    },
+    "1.0-2.0 m": {
+     "n": 193,
+     "median_m": 0.056,
+     "p90_m": 0.089
+    },
+    "2.0-3.0 m": {
+     "n": 4,
+     "median_m": 0.17,
+     "p90_m": 0.19
+    },
+    "3.0-5.0 m": {
+     "n": 0
+    }
+   }
+  },
+  "floor_plane_error_pitch_off_2deg": {
+   "n": 478,
+   "median_m": 0.072,
+   "p90_m": 0.146,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 281,
+     "median_m": 0.059,
+     "p90_m": 0.076
+    },
+    "1.0-2.0 m": {
+     "n": 193,
+     "median_m": 0.109,
+     "p90_m": 0.172
+    },
+    "2.0-3.0 m": {
+     "n": 4,
+     "median_m": 0.321,
+     "p90_m": 0.357
+    },
+    "3.0-5.0 m": {
+     "n": 0
+    }
+   }
+  },
+  "floor_plane_error_height_off_2cm": {
+   "n": 478,
+   "median_m": 0.047,
+   "p90_m": 0.073,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 281,
+     "median_m": 0.041,
+     "p90_m": 0.048
+    },
+    "1.0-2.0 m": {
+     "n": 193,
+     "median_m": 0.062,
+     "p90_m": 0.082
+    },
+    "2.0-3.0 m": {
+     "n": 4,
+     "median_m": 0.115,
+     "p90_m": 0.121
+    },
+    "3.0-5.0 m": {
+     "n": 0
+    }
+   }
+  }
+ },
+ "wall": {
+  "regions": 1087,
+  "method_chosen": {
+   "floor": 26,
+   "lidar": 1042,
+   "none": 19
+  },
+  "locate_error": {
+   "n": 1068,
+   "median_m": 0.005,
+   "p90_m": 0.032,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 170,
+     "median_m": 0.003,
+     "p90_m": 0.021
+    },
+    "1.0-2.0 m": {
+     "n": 747,
+     "median_m": 0.006,
+     "p90_m": 0.025
+    },
+    "2.0-3.0 m": {
+     "n": 123,
+     "median_m": 0.017,
+     "p90_m": 0.057
+    },
+    "3.0-5.0 m": {
+     "n": 26,
+     "median_m": 0.024,
+     "p90_m": 0.05
+    }
+   }
+  }
+ },
+ "raised": {
+  "regions": 41,
+  "method_chosen": {
+   "floor": 16,
+   "lidar": 21,
+   "none": 4
+  },
+  "locate_error": {
+   "n": 37,
+   "median_m": 0.004,
+   "p90_m": 0.992,
+   "by_distance": {
+    "0.6-1.0 m": {
+     "n": 18,
+     "median_m": 0.002,
+     "p90_m": 0.079
+    },
+    "1.0-2.0 m": {
+     "n": 9,
+     "median_m": 0.003,
+     "p90_m": 0.517
+    },
+    "2.0-3.0 m": {
+     "n": 5,
+     "median_m": 0.69,
+     "p90_m": 1.025
+    },
+    "3.0-5.0 m": {
+     "n": 3,
+     "median_m": 1.611,
+     "p90_m": 1.629
+    }
+   }
+  }
+ }
+}

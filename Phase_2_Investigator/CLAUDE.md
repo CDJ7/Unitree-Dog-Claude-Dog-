@@ -27,6 +27,10 @@ moves the dog (no SportClient), so it is safe to run with `--link sim`.
   - simulation: `../Test2/results/q1/resnet18/best.pt` (in git);
   - lab: `../Test2/results/real_q1/resnet18/best.pt` (not in git).
 - `perception/stain_detector.py` + `perception/models/stain_rf_{depth,image}.pkl` (committed): the stain detector.
+- `perception/ground_projection.py`: real-dog C3 without camera depth: pixel -> floor point (K, distortion, camera
+  height, pitch, pose) or the nearest LiDAR return along the pixels; `locate()` picks floor vs LiDAR. Camera model
+  from `outputs/camera_calib/camera.json` (`scripts/calibrate_camera.py`, Session 0 checkerboard + tape rows), else
+  RealGo2Session's assumptions. `scripts/validate_ground_projection.py` (sim check) and `investigate.py --image-only`.
 - `mapping/evidence_map.py`: detections -> evidence clusters, keep-out disks, GT scoring, stains walked over.
 - `navigation/closeups.py`: the close-up tour. `analysis/closeup.py`: per-stain measurement.
   `analysis/scene_report.py`: groups -> mechanism (`perception/models/mechanism_gb_simclose.pkl`) -> origin -> report.

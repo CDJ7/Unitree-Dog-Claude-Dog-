@@ -215,6 +215,23 @@ for d in 0.50 1.00 1.50; do
 done
 ```
 
+### 0.6b Calibrate the camera (5 min, laptop only)
+1. Open one frame of the **pitch** recording (0.3): `outputs/frames/<time>_calib/images/f_000002.jpg` in any
+   image viewer that shows pixel coordinates. Note the **row** (y pixel) of the 1.00 m tape and of the
+   2.00 m tape, in the middle of the image.
+2. Run, with the lens height you measured in 0.2:
+   ```bash
+   python scripts/calibrate_camera.py --camera-height 0.41 --tape-rows 612 448 2>&1 | tee logs/calibrate.log
+   ```
+   (your numbers instead of 0.41, 612 and 448). It finds the checkerboard in the 0.4 recordings and
+   writes `outputs/camera_calib/camera.json`: the lens model, the field of view, the pitch, and the
+   height worked out from the two tapes as a cross-check.
+3. **Check:** `RMS` under 1 px, and `corners.png` shows coloured corners on the boards. If it says the board
+   was found in too few frames, re-record 0.4.
+4. **Send `camera.json` and `corners.png`.** The real-dog stain search places floor stains with them: in
+   simulation, 1° of pitch error moves a floor stain by a median 3.6 cm, and 2 cm of height error by 4.7 cm
+   (`docs/media/stage_c/ground_projection_validation.json`).
+
 ### 0.7 Map the lab and go-to-zone trials (about 1 hour; **the dog moves on its own**)
 > **Room 101:** the map and zones are ready ([Room 101](#room-101-the-map-and-the-zones-are-ready)): go-to-zone
 > works without mapping, so steps 3–4 are optional. For go-to-zone use `--map outputs/zone_map/room101`.

@@ -44,12 +44,14 @@ class EvidenceHook:
     """Every `every` s of robot time: render the front camera at 720p, detect stains, update the evidence map."""
 
     def __init__(self, sim, detector, evidence, zone_map=None, keepout=True, every=1.0, video=None, camera_height=None,
-                 mast_pitch_deg=25.0):
+                 mast_pitch_deg=25.0, image_only=False):
         self.sim, self.det, self.ev, self.zm = sim, detector, evidence, zone_map
         self.camera_height, self.mast_pitch = camera_height, np.radians(mast_pitch_deg)
         self.keepout, self.every, self.next = keepout, every, -1.0
         self.video, self.last = video, None
         self.n_det = 0
+        self.image_only = image_only                       # real-dog case: no camera depth (floor plane + LiDAR)
+        self.methods = {"floor": 0, "lidar": 0, "map": 0, "none": 0}
 
     def zone_of(self, xy):
         if self.zm is None:
@@ -72,6 +74,16 @@ class EvidenceHook:
         frame = self.sim.render_camera(pos, fwd, fovy=FOVY, width=W, height=H, depth=True, frame_id="front_720p")
         regs = self.det.regions(frame)
         hits = [r for r in regs if r.prob >= self.det.threshold]
+        if self.image_only:                                # place each region without the rendered depth
+            from perception.ground_projection import locate, region_pixels
+            sc = self.sim.lidar()
+            P = sc.points_lidar @ sc.T_world_lidar[:3, :3].T + sc.T_world_lidar[:3, 3]
+            P = P[P[:, 2] >= 0.05]                         # obstacle points, as the real session keeps them
+            for r in hits:
+                u, v = region_pixels(r)
+                r.xyz, r.normal, how = locate(frame.K, frame.T_world_cam, u, v, lidar_world=P, grid=nav.grid)
+                self.methods[how] += 1
+            hits = [r for r in hits if r.xyz is not None]
         self.n_det += len(hits)
         self.ev.add_frame(hits, t, self.zone_of if self.zm is not None else None)
         if self.keepout:
@@ -148,6 +160,9 @@ def main():
     ap.add_argument("--camera-height", type=float,
                     help="simulation only: emulate a camera on a mast at this height (m) for detection and close-ups "
                          "(the Go2's own camera is at ~0.41 m and cannot see onto surfaces above it, e.g. a bed top)")
+    ap.add_argument("--image-only", action="store_true",
+                    help="real-dog case: the image-only detector, and evidence positions from the floor plane and the "
+                         "LiDAR (perception/ground_projection.py) instead of the rendered depth")
     ap.add_argument("--out")
     a = ap.parse_args()
     if not (a.scenario or a.random is not None):
@@ -163,7 +178,7 @@ def main():
 
     sim, gt = session_from_args(a)
     name = getattr(sim, "scenario_id", sim.environment_id) + ("_nokeepout" if a.no_keepout else "") + \
-        (f"_mast{a.camera_height:.1f}" if a.camera_height else "")
+        (f"_mast{a.camera_height:.1f}" if a.camera_height else "") + ("_imageonly" if a.image_only else "")
     out = Path(a.out or ROOT / "outputs" / "investigate" / name)
     out.mkdir(parents=True, exist_ok=True)
     clf = None
@@ -173,11 +188,11 @@ def main():
             clf = ZoneClassifier(SIM_MODEL)
     nav = Navigator(sim, verbose=True)
     mapper = ZoneMapper(nav, clf)
-    det = StainDetector(a.detector, use_depth=True)
+    det = StainDetector(a.detector, use_depth=not a.image_only)
     ev = EvidenceMap()
     video = Video(out / "investigation.mp4", (mapper.zone_map, ev, gt)) if a.video else None
     hook = EvidenceHook(sim, det, ev, mapper.zone_map if clf is not None else None, keepout=not a.no_keepout,
-                        camera_height=a.camera_height,
+                        camera_height=a.camera_height, image_only=a.image_only,
                         video=video)
     nav.on_tick.append(hook)
     t0, wall0 = sim.time, time.time()
@@ -204,7 +219,8 @@ def main():
         nav.vel.stop()
         if video:
             video.close()
-    rep.update({"scenario": name, "keepout": not a.no_keepout, "detector": Path(a.detector or "stain_rf_depth.pkl").name, "detector_threshold": det.threshold, "detections": hook.n_det,
+    rep.update({"scenario": name, "keepout": not a.no_keepout, "detector": Path(a.detector or ("stain_rf_image.pkl" if a.image_only else "stain_rf_depth.pkl")).name,
+                "image_only": a.image_only, "position_methods": hook.methods if a.image_only else None, "detector_threshold": det.threshold, "detections": hook.n_det,
                 "evidence_frames": ev.frames, "sim_time_total_s": round(sim.time - t0, 1),
                 "wall_time_total_s": round(time.time() - wall0, 1)})
     rep["score"] = score(ev, gt)

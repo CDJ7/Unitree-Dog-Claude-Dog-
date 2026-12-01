@@ -1,0 +1,127 @@
+{
+ "sim_time_s": 316.1,
+ "wall_time_s": 378.9,
+ "path_length_m": 32.52,
+ "known_free_m2": 24.13,
+ "camera_coverage": {
+  "surfaces": 0.782,
+  "floor": 0.86
+ },
+ "collisions": [],
+ "n_collisions": 0,
+ "safety_stops": 4,
+ "goals": [
+  [
+   30.999999999993697,
+   "frontier",
+   7.025,
+   1.875,
+   true
+  ],
+  [
+   77.80000000000008,
+   "frontier",
+   0.7750000000000004,
+   0.6749999999999998,
+   true
+  ],
+  [
+   97.3999999999544,
+   "viewpoint",
+   1.5250000000000004,
+   1.7250000000000005,
+   true
+  ],
+  [
+   113.49999999991688,
+   "viewpoint",
+   1.6750000000000003,
+   2.7250000000000005,
+   true
+  ],
+  [
+   129.89999999989215,
+   "viewpoint",
+   2.625,
+   2.325,
+   true
+  ],
+  [
+   148.39999999998048,
+   "viewpoint",
+   2.2250000000000005,
+   3.575,
+   true
+  ],
+  [
+   165.00000000005974,
+   "viewpoint",
+   1.2750000000000004,
+   3.925,
+   true
+  ],
+  [
+   191.0000000001839,
+   "viewpoint",
+   3.625,
+   1.8250000000000002,
+   true
+  ],
+  [
+   232.50000000038204,
+   "viewpoint",
+   4.425000000000001,
+   0.47499999999999964,
+   true
+  ],
+  [
+   254.10000000048518,
+   "viewpoint",
+   5.875,
+   1.9750000000000005,
+   true
+  ],
+  [
+   303.8000000007225,
+   "viewpoint",
+   4.625,
+   2.825,
+   true
+  ]
+ ],
+ "frames_tagged": 604,
+ "look_arounds": 12,
+ "inspected": [],
+ "scenario": "s1_living_room_blunt_imageonly",
+ "keepout": true,
+ "detector": "stain_rf_image.pkl",
+ "image_only": true,
+ "position_methods": {
+  "floor": 224,
+  "lidar": 95,
+  "none": 230
+ },
+ "detector_threshold": 0.45,
+ "detections": 319,
+ "evidence_frames": 309,
+ "sim_time_total_s": 316.1,
+ "wall_time_total_s": 379.0,
+ "score": {
+  "truth_clusters": 7,
+  "found_clusters": 16,
+  "truth_found": 4,
+  "recall": 0.571,
+  "precision": 0.875,
+  "median_error_to_centre_m": 0.308,
+  "truth_missed": [
+   "c3",
+   "c4",
+   "c6"
+  ],
+  "distractors_flagged": 0,
+  "distractors": 3
+ },
+ "floor_stains_stepped_on": 7,
+ "floor_stains_stepped_on_after_found": 7,
+ "floor_stains_total": 84
+}
