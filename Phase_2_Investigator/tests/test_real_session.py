@@ -107,9 +107,9 @@ def test_speed_capped_by_real_limits():
     assert (vx, vy, wz) == (CFG["limits"]["vx"], CFG["limits"]["vy"], CFG["limits"]["wz"])
 
 
-def test_vinyl_settings_keep_floor_marks_and_drop_red_on_walls():
-    """real_go2.yaml's `detector` section (red vinyl): a red patch on the floor is found and placed where it is; a
-    red patch on a wall (LiDAR points there) is dropped by the floor-only rule."""
+def test_vinyl_settings_keep_floor_and_wall_vinyl_drop_faint_wall_red():
+    """real_go2.yaml's `detector` section (red vinyl): vinyl-red patches on the floor and on a wall (LiDAR points
+    there) are found and placed where they are; a faint red patch on the wall (cabinet clutter) is dropped."""
     import cv2
     from perception.poi_detector import POIDetector, POIDetectorConfig
     from real.investigation import detector_kw
@@ -117,14 +117,33 @@ def test_vinyl_settings_keep_floor_marks_and_drop_red_on_walls():
     s = session(wall, pose=(0.0, 0.0, 0.3, 0.0))
     W, H = CFG["camera"]["width"], CFG["camera"]["height"]
     probe = s.camera()
-    (uf, vf), (uw, vw) = probe.project(np.array([[1.5, 0.2, 0.0], [2.5, -0.5, 0.8]]))[0]
+    uvs = probe.project(np.array([[1.5, 0.2, 0.0], [2.5, -0.5, 0.6], [2.5, 0.6, 0.6]]))[0]
     img = np.full((720, 1280, 3), 170, np.uint8)
     sx, sy = 1280 / W, 720 / H
-    for u, v in ((uf, vf), (uw, vw)):
-        cv2.rectangle(img, (int(u * sx) - 22, int(v * sy) - 10), (int(u * sx) + 22, int(v * sy) + 10), (30, 30, 190), -1)
+    colours = ((30, 30, 190), (30, 30, 190), (130, 130, 175))     # BGR: vinyl, vinyl, faint red (S ~65)
+    for (u, v), col in zip(uvs, colours):
+        cv2.rectangle(img, (int(u * sx) - 22, int(v * sy) - 10), (int(u * sx) + 22, int(v * sy) + 10), col, -1)
     s.link.frame = lambda: (img, 2)
     det = POIDetector(POIDetectorConfig(use_objects=False, **detector_kw(CFG)))
     stains, _ = det.detect_frame(s.camera())
-    assert len(stains) == 1
-    assert stains[0].surface == "floor"
-    assert np.linalg.norm(stains[0].xyz[:2] - [1.5, 0.2]) < 0.08
+    by = {b.surface: b for b in stains}
+    assert len(stains) == 2 and set(by) == {"floor", "wall"}
+    assert np.linalg.norm(by["floor"].xyz[:2] - [1.5, 0.2]) < 0.08
+    assert np.linalg.norm(by["wall"].xyz - [2.5, -0.5, 0.6]) < 0.15
+
+
+def test_guard_lets_the_dog_turn_with_15_cm_beside_it():
+    """A wall 15 cm off the left side, alongside the body: the old swept-circle rule refused every turn; with the
+    footprint check the dog may turn as long as the body stays 10 cm away. The navigator's recovery moves are
+    filtered with guard_allows."""
+    hw = GUARD["body_half_width_m"]
+    wall = np.array([[x, hw + 0.15, z] for x in np.linspace(-0.2, 0.2, 9) for z in (-0.1, 0.0, 0.1)])
+    s = session(wall, pose=(0.0, 0.0, 0.3, 0.0))
+    s.cmd_vel(0.0, 0.0, 0.4)
+    assert "turn" not in s.blocked
+    assert s.guard_allows(0.0, 0.0, -0.4) and s.guard_allows(0.2, 0.0, 0.0)
+    close = np.array([[GUARD["body_front_m"] - 0.03, hw + 0.08, 0.0]] * 3)   # 8 cm off the front corner
+    s.wl.pts = close
+    s.cmd_vel(0.0, 0.0, 0.4)
+    assert "turn" in s.blocked                                      # would swing the corner into it
+    assert s.guard_allows(0.0, 0.0, -0.4)                           # turning the other way moves it away

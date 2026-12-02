@@ -47,6 +47,9 @@ class POIDetectorConfig:
     min_dot_px: int = 4                # a region needs this many stain pixels (one stray pixel is noise)
     max_depth_m: float = 4.0           # stains further than this are not localised reliably
     stain_surfaces: tuple | None = None  # keep only stains on these surfaces (e.g. ("floor",)); None = all
+    # per surface: a stain's pixels must have at least this mean saturation (e.g. {"wall": 110}: red vinyl seen
+    # face-on is S ~150, the faint red clutter on lab cabinets S 50-70; floor vinyl at 2 m is glare-washed, S ~45)
+    min_mean_sat: dict | None = None
     floor_max_z: float = 0.15          # horizontal surface below this height = floor
     # Learned stain segmentation (perception/stain_net.py, trained on sim views on the GPU). When the file exists
     # it replaces the colour rules above; None or a missing file = colour rules. Sim-trained: on the real dog,
@@ -73,6 +76,9 @@ class StainBlob:
     surface: str = "unknown"
     area_cm2: float = 0.0
     region: int = 0                    # id in the label image returned by stains()
+    hue: float | None = None           # median hue of its pixels, OpenCV units, wrapped: red ~0, orange ~10
+    sat: float | None = None           # median saturation of its pixels
+    fill: float | None = None          # its pixels / its tightest rotated rectangle: ~0.8+ for a square piece
 
 
 @dataclass
@@ -186,7 +192,7 @@ class POIDetector:
             x1, y1, x2, y2 = (int(round(v)) for v in o.bbox)
             o.xyz = self._world_of_region(frame, slice(max(y1, 0), max(y2, y1 + 1)), slice(max(x1, 0), max(x2, x1 + 1)))
         blobs, lab = self.stains(rgb)
-        keep = []
+        keep, sat, hue = [], None, None
         for b in blobs:
             x, y, w, h = b.bbox
             cx, cy = x + w / 2, y + h / 2
@@ -205,8 +211,23 @@ class POIDetector:
             b.surface = self._surface(b.xyz, b.normal)
             if self.cfg.stain_surfaces is not None and b.surface not in self.cfg.stain_surfaces:
                 continue
+            need = (self.cfg.min_mean_sat or {}).get(b.surface)
+            if need is not None:
+                if sat is None:
+                    sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 1]
+                if float(sat[ys, xs].mean()) < need:
+                    continue
             dm = float(np.median(d[ok]))
             b.area_cm2 = b.area_px * dm * dm / (frame.K[0, 0] * frame.K[1, 1]) * 1e4
+            if hue is None:
+                hue = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 0].astype(np.int16)
+            hh = hue[ys, xs]
+            b.hue = float(np.median(np.where(hh >= 90, hh - 180, hh)))
+            if sat is None:
+                sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 1]
+            b.sat = float(np.median(sat[ys, xs]))
+            (_, _), (rw, rh), _ = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
+            b.fill = float(min(1.0, len(xs) / max((rw + 1) * (rh + 1), 1.0)))
             keep.append(b)
         return keep, objs
 

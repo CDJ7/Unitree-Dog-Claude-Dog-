@@ -110,8 +110,8 @@ def main():
     restore_avoid = False
     nav = det = hook = windows = cands = None
     pmap = POIMap()
-    evidence = EvidenceLog(out)
     vcfg = VerifyConfig(**cfg.get("verify", {}))
+    evidence = EvidenceLog(out, mark=vcfg.mark)
     phase = "start"
     t_start = time.monotonic()
     try:
@@ -144,12 +144,20 @@ def main():
         W, H = a.extent
         grid = OccupancyGrid(origin=st.position[:2] - np.array([W / 2, H / 2]), size=(W, H))
         windows = WindowMap(grid)
-        hook = EvidenceHook(det, pmap, evidence, windows, a.every, out)
+        hook = EvidenceHook(det, pmap, evidence, windows, a.every, out, vcfg=vcfg)
 
         def check_estop(_nav):
             if estop.is_set():
                 raise Abort()
-        nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook])
+        # one rule for how close the dog may get: the guard's gap (10 cm from the body). The navigator's own safety
+        # layer and its tight-passage planning radius use the same footprint and gap instead of their sim defaults.
+        from navigation.local import SafetyConfig, SafetyLayer
+        g = guard_cfg
+        safety = SafetyLayer(SafetyConfig(half_length=max(g["body_front_m"], g["body_rear_m"]),
+                                          half_width=g["body_half_width_m"], corridor_margin=0.0,
+                                          stop_dist=g["gap_m"] + 0.02, slow_dist=g["gap_m"] + 0.35))
+        nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook], safety=safety,
+                        tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01)
         cov = cfg.get("coverage", {})
         if cov:                                  # the real camera's FOV, and how near the vinyl must be to be seen
             from navigation.coverage import CameraCoverage

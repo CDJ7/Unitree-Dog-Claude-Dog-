@@ -132,3 +132,30 @@ def test_revisit_overrides_passive_evidence():
     assert decide(c).verdict == "confirmed"
     c.revisit = {"photos_in_view": 0, "photos_detected": 0, "result": "could not reach a view"}
     assert decide(c).verdict == "probable"
+
+
+def test_vinyl_like_marks_rank_first_and_clutter_is_rejected():
+    """Run 20261202_170531: vinyl area ~9, hue ~1, sat ~120; a red machine part area ~129; an orange robot
+    part hue ~10. The similar mark is ranked first, kept, and the clutter is rejected without a revisit."""
+    from analysis.verify import similarity
+    mark = {"area": 9.0}
+    cfg = VerifyConfig(mark=mark)
+    T = cam_T()
+    z = T[:3, 2]
+    looks = {(1.5, 0.0): (129.0, -3.0, 160.0), (1.5, 1.5): (10.0, 10.0, 140.0), (1.5, -1.5): (9.0, 1.0, 120.0)}
+    log = EvidenceLog.__new__(EvidenceLog)
+    log.views, log.phase, log.mark = [(float(i), T, K, W, H, "explore") for i in range(10)], "explore", mark
+    log.sightings = []
+    for (x, y), (area, hue, sat) in looks.items():
+        for i in range(10):
+            s = Sighting(len(log.sightings), float(i), "explore", np.array([x, y, 0.0]), "floor", area,
+                         (0, 0, 5, 5), np.array([0.0, 0.6 * (i % 3)]), math.atan2(z[1], z[0]) + 0.6 * (i % 3), i,
+                         hue=hue, sat=sat, fill=0.85)
+            s.sim = similarity(s, mark)
+            log.sightings.append(s)
+    cands = passive_evidence(log, None, cfg)
+    for c in cands:
+        decide(c, cfg)
+    assert tuple(np.round(cands[0].xyz[:2], 1)) == (1.5, -1.5) and cands[0].similarity > 0.9
+    assert cands[0].verdict == "probable"
+    assert all(c.verdict == "rejected" and "unlike the vinyl" in c.reason for c in cands[1:])

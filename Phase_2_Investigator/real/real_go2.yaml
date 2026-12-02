@@ -31,7 +31,9 @@ limits:                        # navigation/velocity.py NAV_LIMITS apply first; 
 #  * the sim-trained stain U-Net does not see the vinyl at all -> colour rules (stain_model: null);
 #  * vinyl is vivid red (H ~6, S ~166, V ~133 at 1.5 m): the "vivid = dyed object, not a stain" rule would drop it;
 #  * pixel sizes scaled from 480 to 960 px wide;
-#  * the lab's other faint red regions are all above the floor (cabinets, stool, far end): floor stains only;
+#  * vinyl is on the floor AND walls. The lab's other faint red regions are on cabinets / the stool / far end, with
+#    mean saturation 50-70; vinyl seen face-on is ~150. Wall / furniture stains must have mean S >= 110. Floor
+#    stains keep the loose rule (floor vinyl 2 m away is glare-washed, S ~45);
 #  * glossy vinyl reflects the ceiling lights at grazing angles: beyond ~2 m it is barely red, so stains are only
 #    placed within 2.5 m.
 detector:
@@ -40,7 +42,8 @@ detector:
   bg_px: 41
   merge_px: 12
   min_dot_px: 16
-  stain_surfaces: [floor]
+  stain_surfaces: [floor, wall]
+  min_mean_sat: {wall: 110, furniture: 110}
   max_depth_m: 2.5
 
 coverage:                      # camera patrol (navigation/coverage.py): floor only counts as seen this close
@@ -48,5 +51,13 @@ coverage:                      # camera patrol (navigation/coverage.py): floor o
   max_range: 2.0
   max_viewpoints: 80
 
-verify:                        # analysis/verify.py: beyond this a mark cannot be detected, so it is not "in view"
-  max_view_range: 1.8
+verify:                        # analysis/verify.py
+  max_view_range: 1.8          # beyond this a mark cannot be detected, so it is not "in view"
+  cluster_radius: 0.35         # 0.25 split single pieces into 2-4 candidates (run 20261202_170531)
+  # what one red-vinyl piece looks like (analysis/verify.py similarity()): every photo is scored as it comes in,
+  # candidates are ranked by it and only the similar ones (>= similar_min) are revisited, most similar first.
+  # Run 20261202_170531: a 9 x 9 cm piece measured area ~9 on floor and walls, hue -1..6, saturation 78-162;
+  # lab clutter: red machine parts / dark wall regions area 40-130, orange robot parts / cabinet items hue 8-12.
+  mark: {area: 9.0, area_tol: 2.2, hue_lo: -8, hue_hi: 6, hue_soft: 2.0, sat_lo: 35, sat_hi: 85}
+  similar_min: 0.55
+  reject_below: 0.35

@@ -50,6 +50,11 @@ class VerifyConfig:
     turn_clear: float = 0.45           # revisit spots need this much room to turn on the spot (10 cm guard)
     confirm_ratio: float = 0.5
     max_revisits: int = 25
+    # What one mark looks like (None = any red region counts): see similarity(). Candidates are scored by how
+    # similar their photos are to it, ranked by that, and only the similar ones are revisited, most similar first.
+    mark: dict | None = None
+    similar_min: float = 0.55          # revisit / call "probable" only candidates at least this similar
+    reject_below: float = 0.35         # less similar than this: not a mark (rejected without a revisit)
 
 
 @dataclass
@@ -66,6 +71,10 @@ class Sighting:
     frame: int                          # index into EvidenceLog.views
     crop: str = ""
     robot_xy: np.ndarray | None = None  # where the dog stood (revisits go back there)
+    hue: float | None = None
+    sat: float | None = None
+    fill: float | None = None
+    sim: float | None = None            # similarity to the mark, 0..1 (None: no mark model)
 
 
 @dataclass
@@ -84,6 +93,9 @@ class Candidate:
     revisit: dict | None = None
     verdict: str = ""
     reason: str = ""
+    area: float = 0.0
+    hue: float | None = None
+    similarity: float | None = None
 
     def to_dict(self):
         return {"id": self.id, "xyz": np.round(self.xyz, 3).tolist(), "surface": self.surface,
@@ -91,6 +103,8 @@ class Candidate:
                 "frames_detected": self.frames, "frames_in_view": self.in_view, "hit_ratio": round(self.ratio, 3),
                 "viewpoints": self.viewpoints, "sightings": len(self.sightings),
                 "max_area_cm2": round(max((s.area_cm2 for s in self.sightings), default=0.0), 1),
+                "median_area": round(self.area, 1), "median_hue": None if self.hue is None else round(self.hue, 1),
+                "similarity": None if self.similarity is None else round(self.similarity, 2),
                 "revisit": self.revisit,
                 "photos": [s.crop for s in self.sightings if s.crop]}
 
@@ -98,7 +112,7 @@ class Candidate:
 class EvidenceLog:
     """Every stain sighting with its photo, and the camera pose of every processed frame."""
 
-    def __init__(self, out_dir, frame_jpeg_every_s=1.0):
+    def __init__(self, out_dir, frame_jpeg_every_s=1.0, mark=None):
         self.out = Path(out_dir)
         (self.out / "sightings").mkdir(parents=True, exist_ok=True)
         (self.out / "frames").mkdir(parents=True, exist_ok=True)
@@ -106,6 +120,7 @@ class EvidenceLog:
         self.sightings = []
         self.phase = "explore"
         self.frame_jpeg_every_s = frame_jpeg_every_s
+        self.mark = mark                # what one mark looks like: every sighting gets a similarity score
         self._last_jpeg = -1e9
 
     def record(self, frame, stains, robot_xy=None):
@@ -131,7 +146,10 @@ class EvidenceLog:
             cv2.imwrite(str(self.out / name), cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST))
             s = Sighting(i, float(frame.t), self.phase, np.asarray(b.xyz, float), b.surface, float(b.area_cm2),
                          tuple(int(v) for v in b.bbox), cam_xy, cam_yaw, k, name,
-                         None if robot_xy is None else np.asarray(robot_xy, float)[:2].copy())
+                         None if robot_xy is None else np.asarray(robot_xy, float)[:2].copy(),
+                         getattr(b, "hue", None), getattr(b, "sat", None), getattr(b, "fill", None))
+            if self.mark:
+                s.sim = similarity(s, self.mark)
             self.sightings.append(s)
             out.append(s)
         if frame.t - self._last_jpeg >= self.frame_jpeg_every_s:          # annotated full frame, throttled
@@ -199,6 +217,68 @@ def in_view(view, xyz, grid, cfg):
     return line_of_sight(grid, T[:2, 3], xyz[:2], stop_short=0.25)
 
 
+def similarity(s, mark):
+    """How much one sighting (a Sighting or StainBlob) looks like the mark, 0..1. A mark has to match on every
+    feature, so this is the worst of:
+      size   - area (POIDetector's area_cm2 scale): 1 within [area x area_lo, area x area_hi] (the same piece
+               measured 4-10 from different distances), falling by e per factor area_tol beyond;
+      colour - median hue in [hue_lo, hue_hi] (red); falls by e per hue_soft beyond (orange is ~8-12);
+      colour strength - median saturation from sat_lo (0) to sat_hi (1);
+      shape  - fill of its rotated bounding rectangle, fill_lo (0) to fill_hi (1): a square piece fills it.
+    A missing feature (old data) is left out."""
+    m = {"area": 9.0, "area_lo": 0.5, "area_hi": 1.6, "area_tol": 2.2, "hue_lo": -8.0, "hue_hi": 6.0,
+         "hue_soft": 2.0, "sat_lo": 35.0, "sat_hi": 85.0, "fill_lo": 0.45, "fill_hi": 0.80, **(mark or {})}
+    area = max(getattr(s, "area_cm2", 0.0) or 0.0, 1e-3)
+    lo, hi = m["area"] * m["area_lo"], m["area"] * m["area_hi"]
+    off = math.log(lo / area) if area < lo else math.log(area / hi) if area > hi else 0.0
+    parts = [math.exp(-off / math.log(m["area_tol"]))]
+    hue = getattr(s, "hue", None)
+    if hue is not None:
+        over = max(hue - m["hue_hi"], m["hue_lo"] - hue, 0.0)
+        parts.append(math.exp(-over / m["hue_soft"]))
+    sat = getattr(s, "sat", None)
+    if sat is not None:
+        parts.append(float(np.clip((sat - m["sat_lo"]) / (m["sat_hi"] - m["sat_lo"]), 0.0, 1.0)))
+    fill = getattr(s, "fill", None)
+    if fill is not None:
+        parts.append(float(np.clip((fill - m["fill_lo"]) / (m["fill_hi"] - m["fill_lo"]), 0.0, 1.0)))
+    return float(min(parts))
+
+
+def describe_looks(cand, g):
+    cand.area = float(np.median([s.area_cm2 for s in g]))
+    hues = [s.hue for s in g if s.hue is not None]
+    cand.hue = float(np.median(hues)) if hues else None
+    sims = [s.sim for s in g if s.sim is not None]
+    cand.similarity = float(np.median(sims)) if sims else None
+
+
+def priority(cand):
+    """Revisit / ranking order: as vinyl-like as possible AND seen in many photos (one photo is weak evidence):
+    similarity x (1 - e^(-photos / 6)). Without a mark model, photos alone."""
+    return (1.0 if cand.similarity is None else cand.similarity) * (1.0 - math.exp(-cand.frames / 6.0))
+
+
+def looks(cand):
+    return f"size {cand.area:.0f}" + ("" if cand.hue is None else f", hue {cand.hue:.0f}")
+
+
+def live_ranking(log, cfg=None, top=8):
+    """The candidates so far, most vinyl-like first (cheap: no visibility check). For the live progress."""
+    cfg = cfg or VerifyConfig()
+    explore = [s for s in log.sightings if s.phase == "explore"]
+    out = []
+    for c, g in cluster(explore, cfg.cluster_radius):
+        cand = Candidate("", c, g)
+        describe_looks(cand, g)
+        cand.frames = len({s.frame for s in g})
+        out.append(cand)
+    out.sort(key=lambda c: -priority(c))
+    return [{"xy": np.round(c.xyz[:2], 2).tolist(), "photos": c.frames,
+             "similarity": None if c.similarity is None else round(c.similarity, 2), "looks": looks(c)}
+            for c in out[:top]]
+
+
 def viewpoints(sightings, bin_m):
     keys = set()
     for s in sightings:
@@ -221,16 +301,19 @@ def passive_evidence(log, grid, cfg=None):
         seen = {k for k, v in enumerate(log.views) if v[5] == "explore" and in_view(v, c, grid, cfg)}
         cand.in_view = len(seen | frames)          # a detection means it was in view, whatever the map says
         cand.ratio = cand.frames / max(cand.in_view, 1)
-        if cand.frames >= cfg.strong_frames and cand.viewpoints >= cfg.strong_viewpoints and \
-                cand.ratio >= cfg.strong_ratio:
+        describe_looks(cand, g)
+        if cand.similarity is not None and cand.similarity < cfg.reject_below:
+            cand.passive = f"not a mark: unlike the vinyl (similarity {cand.similarity:.2f}; {looks(cand)})"
+        elif cand.frames >= cfg.strong_frames and cand.viewpoints >= cfg.strong_viewpoints and \
+                cand.ratio >= cfg.strong_ratio and (cand.similarity is None or cand.similarity >= cfg.similar_min):
             cand.passive = "strong"
         elif cand.frames >= cfg.weak_frames:
             cand.passive = "weak"
         else:
             cand.passive = "too few sightings"
         cands.append(cand)
-    # rank against each other: the real marks stand out by how many photos they have
-    for r, cand in enumerate(sorted(cands, key=lambda c: (-c.frames, -c.ratio))):
+    # rank against each other: most like the vinyl and seen in the most photos first (see priority())
+    for r, cand in enumerate(sorted(cands, key=lambda c: (-priority(c), -c.ratio))):
         cand.rank = r + 1
     cands.sort(key=lambda c: c.rank)
     for k, cand in enumerate(cands):
@@ -282,8 +365,8 @@ def revisit(nav, det, log, cand, out_dir, cfg=None):
             uv, z = frame.project(cand.xyz)
             Hh, Ww = frame.rgb.shape[:2]
             visible = bool(z[0] > 0.2 and 0 <= uv[0, 0] < Ww and 0 <= uv[0, 1] < Hh)
-            hit = any(b.xyz is not None and np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= cfg.revisit_match_m
-                      for b in stains)
+            hit = any(b.xyz is not None and np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= cfg.revisit_match_m and
+                      (not getattr(log, "mark", None) or similarity(b, log.mark) >= cfg.reject_below) for b in stains)
             res["photos_in_view"] += int(visible or hit)
             res["photos_detected"] += int(hit)
             img = np.ascontiguousarray(frame.rgb[..., ::-1]).copy()
@@ -317,7 +400,8 @@ def face(nav, target_xy, tries=3):
         st = nav.sim.state()
         to = np.asarray(target_xy) - st.position[:2]
         err = (math.atan2(to[1], to[0]) - st.yaw + math.pi) % (2 * math.pi) - math.pi
-        man = nav.safety.free_maneuver(st, err, nav.grid.occupied_points_near(st.position[:2], 1.2))
+        man = nav.safety.free_maneuver(st, err, nav.grid.occupied_points_near(st.position[:2], 1.2),
+                                       allowed=getattr(nav.sim, "guard_allows", None))
         if man is None:
             return False
         for _ in range(8):
@@ -370,6 +454,9 @@ def view_distance(nav, xyz):
 def decide(cand, cfg=None):
     cfg = cfg or VerifyConfig()
     r = cand.revisit
+    if cand.passive.startswith("not a mark"):
+        cand.verdict, cand.reason = "rejected", cand.passive
+        return cand
     if r and r.get("photos_in_view", 0) > 0:
         ratio = r["photos_detected"] / r["photos_in_view"]
         if ratio >= cfg.confirm_ratio:
@@ -382,6 +469,8 @@ def decide(cand, cfg=None):
         cand.verdict, cand.reason = "probable", f"strong evidence while exploring ({why}); not revisited"
     elif cand.passive == "weak":
         cand.verdict, cand.reason = "unconfirmed", f"weak evidence ({why}); not revisited"
+    elif cand.passive.startswith("not a mark"):
+        cand.verdict, cand.reason = "rejected", f"{cand.passive} ({why})"
     else:
         cand.verdict, cand.reason = "rejected", f"too few sightings ({why})"
     if r:
@@ -399,10 +488,16 @@ def verify(nav, det, log, out_dir, cfg=None, max_time=300.0, active=True):
     if active and nav is not None:
         log.phase = "verify"
         t0 = nav.sim.time
-        todo = [c for c in cands if c.passive != "too few sightings"][:cfg.max_revisits]
+        todo = [c for c in cands if c.passive in ("strong", "weak") and
+                (c.similarity is None or c.similarity >= cfg.similar_min)][:cfg.max_revisits]
+        if todo:
+            todo.sort(key=lambda c: -priority(c))
+            nav.say("revisiting the most vinyl-like first: " + ", ".join(
+                f"{c.id} {c.similarity if c.similarity is None else round(c.similarity, 2)}" for c in todo))
         while todo and nav.sim.time - t0 < max_time:
             here = nav.sim.state().position[:2]
-            c = min(todo, key=lambda c: np.linalg.norm(c.xyz[:2] - here))      # nearest next
+            # most vinyl-like and best-seen first; among near-equals the nearer one (0.03 per metre)
+            c = max(todo, key=lambda c: priority(c) - 0.03 * np.linalg.norm(c.xyz[:2] - here))
             todo.remove(c)
             c.revisit = revisit(nav, det, log, c, out_dir, cfg)
         log.phase = "explore"
@@ -464,7 +559,7 @@ def report_html(cands, max_thumbs=12):
         rows.append(
             f'<section><h2><span style="background:{colour.get(c.verdict, "#555")}">{c.verdict}</span> {c.id} '
             f'at ({c.xyz[0]:.2f}, {c.xyz[1]:.2f}) m, {html.escape(c.surface)}</h2>'
-            f'<p>{html.escape(c.reason)}. Rank {c.rank} of {len(cands)} by photo count. Detected in {c.frames} of '
+            f'<p>{html.escape(c.reason)}. Rank {c.rank} of {len(cands)} (vinyl-likeness x photos){"" if c.similarity is None else f", similarity {c.similarity:.2f}"}. Detected in {c.frames} of '
             f'{c.in_view} frames it was in view, from {c.viewpoints} viewpoints.</p>'
             f'<div class="t">{thumbs}</div>' + (f'<p>Revisit photos (magenta cross = where the spot should be):</p>'
                                                f'<div class="t">{rv}</div>' if rv else "") + '</section>')

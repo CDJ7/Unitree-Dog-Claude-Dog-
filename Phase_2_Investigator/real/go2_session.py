@@ -222,6 +222,14 @@ class RealGo2Session:
         else:
             self.link.sport_client.StopMove()
 
+    def guard_allows(self, vx, vy, wz):
+        """Would the LiDAR guard pass this command unchanged? (navigator recovery moves are filtered with it)"""
+        got = self.wl.body_points(self.guard_cfg["max_age_s"])
+        if got is None:
+            return False
+        clear = self.pg.clearances(got[0], self.guard_cfg)
+        return self.pg.limit(vx, vy, wz, clear, self.guard_cfg)[:3] == (vx, vy, wz)
+
     def stop(self):
         self.cmd = np.zeros(3)
         self.link.sport_client.StopMove()

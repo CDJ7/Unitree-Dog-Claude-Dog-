@@ -131,12 +131,13 @@ class SafetyLayer:
         dy = np.maximum(np.abs(q[:, 1]) - cfg.half_width, 0)
         return float(np.min(np.hypot(dx, dy))) if len(q) else 9.0
 
-    def free_maneuver(self, state, desired_turn, map_points=None, horizon=0.8):
+    def free_maneuver(self, state, desired_turn, map_points=None, horizon=0.8, allowed=None):
         """(vx, vy, wz) for a short collision-free move that best frees the robot.
 
         Candidates: turns, arcs, straight and sideways steps. Each is scored by the
         body's clearance after the move, plus a bonus for turning toward
-        `desired_turn` (sign of the heading error). None if nothing is free."""
+        `desired_turn` (sign of the heading error). None if nothing is free. allowed: optional
+        (vx, vy, wz) -> bool, e.g. the real dog's LiDAR guard; candidates it would refuse are skipped."""
         p = self._points_robot(state, map_points)
         near = p[np.linalg.norm(p, axis=1) < 1.5]
         s = 1.0 if desired_turn >= 0 else -1.0
@@ -146,6 +147,8 @@ class SafetyLayer:
         best = None
         for vx, vy, wz in cands:
             if self.motion_hits(near, vx, wz, horizon, vy=vy):
+                continue
+            if allowed is not None and not allowed(vx, vy, wz):
                 continue
             score = self._footprint_clearance(self._moved(near, vx, vy, wz, horizon)) + 0.05 * (wz * s > 0)
             if best is None or score > best[0]:

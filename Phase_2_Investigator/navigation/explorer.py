@@ -46,10 +46,12 @@ class NavLog:
 
 
 class Navigator:
-    def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True):
+    def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True, tight_radius=TIGHT_RADIUS,
+                 safety=None):
         self.sim = sim
         self.vel = SimVelocity(sim, NAV_LIMITS)
-        self.safety = SafetyLayer()
+        self.safety = safety or SafetyLayer()
+        self.tight_radius = tight_radius
         self.follower = PurePursuit()
         self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
         st = sim.state()
@@ -93,6 +95,10 @@ class Navigator:
             self.vel.stop()
         else:
             self.vel.send(vx, vy, wz)
+            if "turn" in getattr(self.sim, "blocked", ()):
+                # the real dog's LiDAR guard refused the turn (body would come within 10 cm): same recovery as
+                # when the safety layer itself blocks it (go_to: a short collision-free move after 1 s)
+                self.safety.turn_blocked = True
         self.sim.step(DT)
         self._check_contacts()
         self.coverage.update(self.sim)
@@ -132,7 +138,7 @@ class Navigator:
     def plan(self, goal_xy, tol=0.6):
         """Path to goal_xy: through open space if possible, else through tight gaps."""
         self._dist = self.grid.obstacle_distance()
-        for radius in (self.robot_radius, TIGHT_RADIUS):
+        for radius in (self.robot_radius, self.tight_radius):
             f = self.field(radius)
             rc = nearest_reachable(f, goal_xy, max_radius=tol)
             if rc is not None:
@@ -168,7 +174,7 @@ class Navigator:
                     err = (np.arctan2(tgt[1] - st.position[1], tgt[0] - st.position[0]) - st.yaw + np.pi) \
                         % (2 * np.pi) - np.pi
                     near = self.grid.occupied_points_near(st.position[:2], 1.2)
-                    man = self.safety.free_maneuver(st, err, near)
+                    man = self.safety.free_maneuver(st, err, near, allowed=getattr(self.sim, "guard_allows", None))
                     if man is not None:
                         for _ in range(8):
                             self.tick(*man)
@@ -235,7 +241,8 @@ class Navigator:
         from navigation.local import turn_towards
         t0 = self.sim.time
         while self.sim.time - t0 < timeout:
-            wz, done = turn_towards(self.sim.state(), target_xy)
+            st = self.sim.state()
+            wz, done = turn_towards(st, target_xy)
             if done:
                 self.tick(0, 0, 0)
                 return True

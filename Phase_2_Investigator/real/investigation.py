@@ -32,8 +32,10 @@ class EvidenceHook:
     POIs, log every stain sighting with its photo, vote windows into the map, checkpoint the results.
     A missing / undecodable camera frame is skipped (the Wi-Fi video drops frames), never fatal."""
 
-    def __init__(self, det, pmap, evidence, windows=None, every=0.5, out_dir=None, checkpoint_s=30.0):
+    def __init__(self, det, pmap, evidence, windows=None, every=0.5, out_dir=None, checkpoint_s=30.0, vcfg=None,
+                 say_every_s=60.0):
         self.det, self.pmap, self.evidence, self.windows = det, pmap, evidence, windows
+        self.vcfg, self.say_every_s, self._next_say = vcfg, say_every_s, time.monotonic() + say_every_s
         self.every, self.out_dir, self.checkpoint_s = every, out_dir and Path(out_dir), checkpoint_s
         self.next, self.frames, self.missed, self.errors, self.ms = 0.0, 0, 0, 0, []
         self._next_ckpt = time.monotonic() + checkpoint_s
@@ -61,6 +63,12 @@ class EvidenceHook:
         if self.windows is not None:
             self.windows.observe(f, self.det.structure(objs))
         self.frames += 1
+        if self.say_every_s and time.monotonic() >= self._next_say:   # live: which spots look like the vinyl
+            self._next_say = time.monotonic() + self.say_every_s
+            top = [r for r in self.ranking()[:5]]
+            if top:
+                nav.say("most vinyl-like so far: " + "; ".join(
+                    f"({r['xy'][0]:.1f},{r['xy'][1]:.1f}) sim {r['similarity']} {r['photos']} photos" for r in top))
         if self.out_dir and time.monotonic() >= self._next_ckpt:
             self._next_ckpt = time.monotonic() + self.checkpoint_s
             self.checkpoint(nav)
@@ -74,10 +82,20 @@ class EvidenceHook:
             json.dump({"t": round(nav.sim.time, 1), "position": np.round(st.position[:2], 2).tolist(),
                        "frames": self.frames, "stain_sightings": len(self.evidence.sightings),
                        "coverage": nav.coverage.coverage(),
-                       "windows": None if self.windows is None else self.windows.report()},
+                       "windows": None if self.windows is None else self.windows.report(),
+                       "most_vinyl_like": self.ranking()},
                       open(self.out_dir / "progress.json", "w"), indent=1, default=float)
         except Exception as e:                        # noqa: BLE001
             log.warning("checkpoint failed: %s", e)
+
+    def ranking(self):
+        """The candidates so far, most vinyl-like first (scored as each photo comes in)."""
+        from analysis.verify import live_ranking
+        try:
+            return live_ranking(self.evidence, self.vcfg)
+        except Exception as e:                        # noqa: BLE001
+            log.warning("live ranking failed: %s", e)
+            return []
 
     def stats(self):
         return {"frames": self.frames, "frames_missed": self.missed, "detection_errors": self.errors,
