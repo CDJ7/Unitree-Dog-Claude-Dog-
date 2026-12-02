@@ -211,6 +211,19 @@ flowchart LR
 scenario includes red distractor objects that are not blood, to test false
 positives.
 
+## Crime-dog mapping: points of interest and the crime path
+
+The dog maps an unknown room, avoids objects and floor stains, puts blood-like stains and objects on a map
+of points of interest, and reconstructs the likely crime path (attack spot -> final location) without a body
+or bloodstain-pattern analysis. Stain segmentation (U-Net), YOLO-World and a TD7 local-driving policy run on
+the GPU. The same code runs on the real Go2 over Wi-Fi (`scripts/real_mission.py`, untested on the dog yet).
+Held-out sim test (20 full missions): attack spot within 1 m in 50%, best final location within 1 m in 60%.
+Details, commands, results and limitations: [docs/crime_mapping.md](docs/crime_mapping.md).
+
+```bash
+python scripts/crime_mission.py --scenario 5        # outputs/mission/s5_simple_room_bat/map.png
+```
+
 ## Results so far
 
 See `evaluation/results/` (graphs + JSON) and the table in

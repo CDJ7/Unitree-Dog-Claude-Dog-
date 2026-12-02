@@ -51,6 +51,7 @@ class Navigator:
         self.vel = SimVelocity(sim, NAV_LIMITS)
         self.safety = SafetyLayer()
         self.follower = PurePursuit()
+        self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
         st = sim.state()
         if grid is None:
             grid = OccupancyGrid(origin=st.position[:2] - np.array([7.0, 5.0]), size=(14.0, 10.0))
@@ -147,6 +148,10 @@ class Navigator:
             self.say(f"no path to {goal_xy.round(2).tolist()}")
             return False
         self.follower.goal_tol = final_tol
+        if self.driver is not None:
+            self.driver.goal_tol = final_tol
+            self.driver.reset()
+        n_coll = len(self.log.collisions)
         last_plan = self.sim.time
         best, best_t = np.inf, self.sim.time
         blocked_since, recoveries = None, 0
@@ -187,15 +192,21 @@ class Navigator:
                     self.say("goal became unreachable")
                     return False
                 path, last_plan = p, self.sim.time
-            vx, wz, done = self.follower.command(st, path)
-            if self._clear_at(st.position[:2]) < 0.40:
-                vx *= 0.5                       # tight spot: half speed for accurate tracking
+            vy = 0.0
+            if self.driver is not None:
+                bumped = len(self.log.collisions) > n_coll
+                n_coll = len(self.log.collisions)
+                vx, vy, wz, done = self.driver.command(st, path, self.scan, bumped)
+            else:
+                vx, wz, done = self.follower.command(st, path)
+                if self._clear_at(st.position[:2]) < 0.40:
+                    vx *= 0.5                   # tight spot: half speed for accurate tracking
             if not done and self.safety.last["limited"] and d < 0.45:
                 done = True                     # as close as the safety layer allows
             if done:
                 self.tick(0, 0, 0)
                 return True
-            self.tick(vx, 0, wz)
+            self.tick(vx, vy, wz)
         self.say("go_to timed out")
         return False
 
