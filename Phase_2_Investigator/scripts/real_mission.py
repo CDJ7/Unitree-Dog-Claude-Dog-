@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
-"""Crime-dog mission on the REAL Go2 over Wi-Fi: map the room, collect points of interest, reconstruct.
+"""Crime-dog mission on the REAL Go2 over Wi-Fi: map the room, collect points of interest, check them, reconstruct.
 
-    python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --patrol 180
-    python scripts/real_mission.py --ip 192.168.0.10 --dry-run          # connect + sense only, never moves
+    python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8          # a full run (up to ~30 min)
+    python scripts/real_mission.py --ip 192.168.0.10 --dry-run             # connect + sense only, never moves
 
-Same pipeline as scripts/crime_mission.py (sim), with real/go2_session.py in place of the simulator:
-frontier exploration + camera patrol (navigation/), stain regions + YOLO-World objects (perception/),
-crime-path reconstruction (analysis/). Every motion command passes the 10 cm LiDAR proximity guard; the dog's
+Phases (same pipeline as scripts/crime_mission.py in the sim, with real/go2_session.py in place of the simulator):
+  1. explore  - frontier exploration with the LiDAR (navigation/), paths planned around obstacles, until no
+                reachable unknown space is left (or --explore seconds);
+  2. patrol   - camera patrol: viewpoints until the camera has looked at every reachable floor / wall surface;
+     throughout 1-2: stains (red vinyl) + YOLO-World objects every --every s (perception/); every stain sighting
+     is saved with its photo; windows / glass doors are told from walls by the camera (navigation/windows.py) and
+     floor-length glass the LiDAR sees through becomes a virtual wall;
+  3. verify   - every stain candidate is scored by how often it was photographed vs how often it was in view,
+                then revisited and photographed again (analysis/verify.py): confirmed / probable / rejected;
+  4. reconstruct the crime path from the verified stains only (analysis/). Every motion command passes the 10 cm LiDAR proximity guard; the dog's
 built-in obstacle avoidance is switched off while it runs and back on at the end.
 
 SAFETY: UNTESTED on the dog. Someone stands by the dog the whole time. SPACE (anywhere, captured globally)
 stops the dog and ends the mission; ESC does the same. The map is limited to --extent metres around the start
 so the dog cannot leave the room through an open door. Run it from your own terminal, not through Claude
 (the keyboard is captured globally).
-Outputs: outputs/real_mission/<time>/ (pois.json, reconstruction.json, map.png).
+Outputs: outputs/real_mission/<time>/: map.png, report.html (every candidate with its photos and verdict),
+verification.json, pois.json (verified), pois_all.json (raw), reconstruction.json, evidence/<candidate>/,
+sightings/, frames/, progress.json (checkpointed every 30 s during the run).
 """
 import argparse
 import json
@@ -57,12 +66,15 @@ def start_estop():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ip", required=True, help="the dog's IP on the router")
-    ap.add_argument("--extent", nargs=2, type=float, default=(6.0, 5.0), metavar=("W", "H"),
-                    help="map size in metres, centred on the start (frontiers outside are never visited)")
-    ap.add_argument("--explore", type=float, default=240.0, help="max seconds of frontier exploration")
-    ap.add_argument("--patrol", type=float, default=180.0, help="max seconds of camera patrol")
+    ap.add_argument("--extent", nargs=2, type=float, default=(8.0, 8.0), metavar=("W", "H"),
+                    help="map size in metres, centred on the start: make it bigger than the room (frontiers "
+                         "outside are never visited, so it also keeps the dog in)")
+    ap.add_argument("--explore", type=float, default=900.0, help="max seconds of frontier exploration")
+    ap.add_argument("--patrol", type=float, default=600.0, help="max seconds of camera patrol")
+    ap.add_argument("--verify", type=float, default=420.0,
+                    help="max seconds revisiting stain candidates (0 = score them from the run's photos only)")
     ap.add_argument("--every", type=float, default=0.5, help="detect POIs every this many seconds")
-    ap.add_argument("--no-objects", action="store_true")
+    ap.add_argument("--no-objects", action="store_true", help="stains only (also disables window detection)")
     ap.add_argument("--driver", default="pursuit",
                     help="pursuit (default on the dog until the learned driver has been tried there) or "
                          "td7:weights/td7_driver.pt")
@@ -70,20 +82,21 @@ def main():
     ap.add_argument("--config", default=str(ROOT / "real/real_go2.yaml"))
     a = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu"):
+    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation"):
         logging.getLogger(n).setLevel(logging.INFO)
 
     cfg = yaml.safe_load(open(a.config))
     guard_cfg = yaml.safe_load(open(REPO / "go2_stream/config.yaml"))["proximity_guard"]
     import sim_env  # noqa: F401  (interfaces only; no simulator is opened)
     # Phase 2 modules first: main_wifi puts go2_stream (which has its own `perception`) at the front of sys.path
-    from analysis.crime_path import reconstruct
     from analysis.poi_map import POIMap
+    from analysis.verify import EvidenceLog, VerifyConfig, verify
     from navigation.explorer import Navigator
     from navigation.occupancy import OccupancyGrid
+    from navigation.windows import WindowMap
     from perception.poi_detector import POIDetector, POIDetectorConfig
-    from real.go2_session import RealGo2Session
-    from scripts.crime_mission import POIHook, draw
+    from real.go2_session import LinkLost, RealGo2Session
+    from real.investigation import EvidenceHook, detector_kw, finish
     from main_wifi import WifiLidar, builtin_avoidance
     from real_go2.sources import WebRTCLink
 
@@ -95,8 +108,12 @@ def main():
     wl = WifiLidar(link)
     sess = RealGo2Session(link, wl, cfg, guard_cfg)
     restore_avoid = False
-    nav = None
+    nav = det = hook = windows = cands = None
     pmap = POIMap()
+    evidence = EvidenceLog(out)
+    vcfg = VerifyConfig(**cfg.get("verify", {}))
+    phase = "start"
+    t_start = time.monotonic()
     try:
         t0 = time.monotonic()
         while wl.body_points(cfg["lidar"]["max_age_s"]) is None:          # map only arrives while standing
@@ -105,7 +122,7 @@ def main():
             time.sleep(0.2)
         pts, _, _ = wl.body_points(1.0)
         log.info("LiDAR map: %d points. Pose: %s", len(pts), np.round(wl._pose, 2).tolist())
-        det = POIDetector(POIDetectorConfig(use_objects=not a.no_objects))
+        det = POIDetector(POIDetectorConfig(use_objects=not a.no_objects, **detector_kw(cfg)))
         if a.dry_run:
             for i in range(40):
                 f = sess.camera()
@@ -126,25 +143,43 @@ def main():
         st = sess.state()
         W, H = a.extent
         grid = OccupancyGrid(origin=st.position[:2] - np.array([W / 2, H / 2]), size=(W, H))
-        hook = POIHook(det, pmap, a.every)
+        windows = WindowMap(grid)
+        hook = EvidenceHook(det, pmap, evidence, windows, a.every, out)
 
         def check_estop(_nav):
             if estop.is_set():
                 raise Abort()
         nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook])
+        cov = cfg.get("coverage", {})
+        if cov:                                  # the real camera's FOV, and how near the vinyl must be to be seen
+            from navigation.coverage import CameraCoverage
+            nav.coverage = CameraCoverage(grid, hfov_deg=cfg["camera"]["hfov_deg"],
+                                          max_range=cov.get("max_range", 3.0),
+                                          floor_range=tuple(cov.get("floor_range", (0.7, 2.5))))
         if a.driver.startswith("td7:"):
             from navigation.rl.driver import LearnedDriver
             nav.driver = LearnedDriver(a.driver[4:], det.device or "cpu",
                                        lambda: np.array([(*p.xy, 0.15) for p in pmap.stains("floor") if p.n_obs >= 3]
                                                         ).reshape(-1, 3))
+        phase = "explore"
         log.info("Exploring (SPACE = stop)")
         nav.explore(max_time=a.explore)
         if a.patrol > 0:
-            nav.patrol(max_time=a.patrol)
+            phase = "patrol"
+            log.info("Room mapped. Camera patrol (SPACE = stop)")
+            nav.patrol(max_time=a.patrol, max_viewpoints=cfg.get("coverage", {}).get("max_viewpoints", 25))
+        phase = "verify"
+        log.info("Checking every stain candidate (SPACE = stop)")
+        cands = verify(nav, det, evidence, out, cfg=vcfg, max_time=a.verify, active=a.verify > 0)
+        phase = "done"
     except Abort:
-        log.warning("EMERGENCY STOP: mission aborted by SPACE/ESC")
+        log.warning("EMERGENCY STOP during %s: mission aborted by SPACE/ESC", phase)
     except KeyboardInterrupt:
-        log.warning("Interrupted")
+        log.warning("Interrupted during %s", phase)
+    except LinkLost as e:
+        log.error("Mission ended during %s: %s", phase, e)
+    except Exception:                               # noqa: BLE001  keep what was collected
+        log.exception("Mission failed during %s; saving what was collected", phase)
     finally:
         try:
             sess.stop()
@@ -154,15 +189,20 @@ def main():
                 (log.info if ok else log.error)("Built-in obstacle avoidance %s", "back ON" if ok else
                                                 "could NOT be switched back on: turn it on in the Unitree app")
     if nav is not None:
-        rr, cc = np.nonzero(nav.grid.occupied())
-        rec = reconstruct(pmap, walls_xy=nav.grid.to_xy(rr, cc))
-        pmap.save(out / "pois.json")
-        json.dump({"reconstruction": rec.to_dict(), "navigation": {k: v for k, v in nav.report().items()
-                                                                   if k not in ("goals", "collisions")}},
-                  open(out / "reconstruction.json", "w"), indent=1, default=float)
-        draw(nav, None, pmap, rec, out / "map.png", "Real Go2: points of interest and reconstructed crime path")
+        if cands is None:                           # stopped early: score the candidates from the photos only
+            cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
+        rec = finish(nav, det, pmap, evidence, windows, cands, out,
+                     "Real Go2: verified points of interest and reconstructed crime path",
+                     extra={"ended_in_phase": phase, "minutes": round((time.monotonic() - t_start) / 60, 1),
+                            "camera": hook.stats() if hook else None})
+        print()
+        for c in cands:
+            print(f"  {c.id:4s} {c.verdict:11s} at ({c.xyz[0]:5.2f}, {c.xyz[1]:5.2f}) m  {c.frames:3d} photos / "
+                  f"{c.in_view:3d} in view  {c.reason}")
+        for s in windows.segments():
+            print(f"  {s['kind']}: {s['start']} -> {s['end']} ({s['length_m']} m)")
         print("\n".join(rec.summary()))
-        print(f"wrote {out}")
+        print(f"wrote {out}\n  map:    {out / 'map.png'}\n  report: {out / 'report.html'}")
     link.close()
     return 0
 

@@ -49,15 +49,22 @@ def rot_z(yaw):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
 
 
-def body_to_cv(pitch_deg):
-    """Rotation from the OpenCV camera frame (x right, y down, z forward) to the body frame, pitched down."""
+def body_to_cv(pitch_deg, yaw_deg=0.0):
+    """Rotation from the OpenCV camera frame (x right, y down, z forward) to the body frame, pitched down by
+    pitch_deg, then turned left by yaw_deg (a camera not mounted exactly straight)."""
     base = np.array([[0, 0, 1.0], [-1.0, 0, 0], [0, -1.0, 0]])     # columns: cam x, y, z in body coordinates
     p = math.radians(pitch_deg)
     pitch = np.array([[math.cos(p), 0, math.sin(p)], [0, 1, 0], [-math.sin(p), 0, math.cos(p)]])
-    return pitch @ base
+    return rot_z(math.radians(yaw_deg)) @ pitch @ base
+
+
+class LinkLost(RuntimeError):
+    """The dog stopped sending LiDAR for longer than link_lost_s: the mission ends (results are kept)."""
 
 
 class RealGo2Session:
+    link_lost_s = 5.0
+
     def __init__(self, link, wifi_lidar, cfg, guard_cfg):
         """link: Test2 real_go2.sources.WebRTCLink; wifi_lidar: go2_stream.main_wifi.WifiLidar;
         cfg: real_go2.yaml dict; guard_cfg: go2_stream config.yaml proximity_guard section."""
@@ -73,7 +80,8 @@ class RealGo2Session:
         c = cfg["camera"]
         f = c["width"] / 2 / math.tan(math.radians(c["hfov_deg"]) / 2)
         self.K = np.array([[f, 0, c["width"] / 2], [0, f, c["height"] / 2], [0, 0, 1.0]])
-        self.T_body_cam = pose_matrix(np.asarray(c["translation"], float), body_to_cv(c["pitch_deg"]))
+        self.T_body_cam = pose_matrix(np.asarray(c["translation"], float),
+                                      body_to_cv(c["pitch_deg"], c.get("yaw_deg", 0.0)))
 
     # ---------------------------------------------------------------- time
     @property
@@ -199,6 +207,14 @@ class RealGo2Session:
         wz = float(np.clip(wz, -lim["wz"], lim["wz"]))
         got = self.wl.body_points(self.guard_cfg["max_age_s"])
         clear = None if got is None else self.pg.clearances(got[0], self.guard_cfg)
+        now = time.monotonic()
+        if got is None:                         # the guard blocks motion; a link that stays down ends the run
+            self._no_lidar_since = getattr(self, "_no_lidar_since", None) or now
+            if now - self._no_lidar_since > self.link_lost_s:
+                self.stop()
+                raise LinkLost(f"no LiDAR from the dog for {now - self._no_lidar_since:.0f} s (Wi-Fi link lost?)")
+        else:
+            self._no_lidar_since = None
         vx, vy, wz, self.blocked = self.pg.limit(vx, vy, wz, clear, self.guard_cfg)
         self.cmd = np.array([vx, vy, wz])
         if vx or vy or wz:

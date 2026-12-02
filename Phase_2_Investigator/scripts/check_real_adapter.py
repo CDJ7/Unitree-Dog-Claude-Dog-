@@ -104,6 +104,9 @@ def main():
     ap = add_sim_args(argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter))
     ap.add_argument("--explore", type=float, default=120.0)
     ap.add_argument("--patrol", type=float, default=0.0)
+    ap.add_argument("--verify", type=float, default=-1,
+                    help="also run the real mission's evidence log + window map + stain verification, revisiting "
+                         "candidates for up to this many sim seconds (0 = photos only; default: off)")
     a = ap.parse_args()
     sim, gt = session_from_args(a)
     _late_imports()
@@ -114,6 +117,8 @@ def main():
     sess = sim_driven_session(SimLink(sim), SimWifiLidar(sim, body_h), cfg, guard)
     pmap = POIMap()
     det = POIDetector()
+    if a.verify >= 0:
+        return run_verified(a, sim, gt, sess, det, pmap)
     nav = Navigator(sess, on_tick=[POIHook(det, pmap, 0.5)])
     t0 = time.time()
     nav.explore(max_time=a.explore)
@@ -135,6 +140,43 @@ def main():
     draw(nav, gt, pmap, rec, out / "map.png", "Real-dog code path on the simulator")
     print(json.dumps({k: res[k] for k in ("moves_sent", "n_stain_pois")}),
           {k: rep[k] for k in ("path_length_m", "camera_coverage", "n_collisions")}, res.get("errors_m"))
+
+
+def run_verified(a, sim, gt, sess, det, pmap):
+    """The real mission's phases (real/investigation.py) on the simulator, scored against the ground truth."""
+    from analysis.verify import EvidenceLog, verify
+    from navigation.windows import WindowMap
+    from real.investigation import EvidenceHook, finish
+    out = ROOT / "outputs/real_adapter_check" / ((gt["scenario_id"] if gt else "env") + "_verified")
+    if out.exists():
+        import shutil
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    evidence = EvidenceLog(out)
+    nav = Navigator(sess)
+    windows = WindowMap(nav.grid)
+    hook = EvidenceHook(det, pmap, evidence, windows, 0.5, out)
+    nav.on_tick.append(hook)
+    t0 = time.time()
+    nav.explore(max_time=a.explore)
+    if a.patrol > 0:
+        nav.patrol(max_time=a.patrol)
+    cands = verify(nav, det, evidence, out, max_time=a.verify, active=a.verify > 0)
+    res = {"wall_time_s": round(time.time() - t0, 1), "camera": hook.stats()}
+    if gt:                                   # how many candidates sit on a real stain cluster?
+        cl = [np.asarray(c["center"], float) for c in gt.get("clusters", [])]
+        res["candidates_vs_truth"] = [
+            {"id": c.id, "verdict": c.verdict, "frames": c.frames, "in_view": c.in_view,
+             "nearest_true_cluster_m": round(min((dist_xy(c.xyz, q) for q in cl), default=float("inf")), 2)}
+            for c in cands]
+    rec = finish(nav, det, pmap, evidence, windows, cands, out, "Real-dog pipeline (verified) on the simulator",
+                 extra=res)
+    print(json.dumps({"verdicts": {v: sum(c.verdict == v for c in cands) for v in
+                                   ("confirmed", "probable", "unconfirmed", "rejected")},
+                      "camera": hook.stats(), "wall_time_s": res["wall_time_s"]}))
+    for r in res.get("candidates_vs_truth", []):
+        print(r)
+    print(rec.summary()[0] if rec.attack else "no reconstruction", "|", out)
 
 
 if __name__ == "__main__":

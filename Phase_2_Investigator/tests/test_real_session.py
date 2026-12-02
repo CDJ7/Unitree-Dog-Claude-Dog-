@@ -57,10 +57,13 @@ def session(pts=None, pose=(1.0, 2.0, 0.3, 0.0)):
 
 
 def test_floor_depth_matches_camera_height_and_pitch():
-    s = session()
+    import copy
+    cfg = copy.deepcopy(CFG)                     # a camera tilted down, whatever the calibrated dog has
+    cfg["camera"].update(pitch_deg=10.0, yaw_deg=0.0)
+    s = RealGo2Session(FakeLink(), FakeWifiLidar((1.0, 2.0, 0.3, 0.0), None), cfg, GUARD)
     f = s.camera()
-    c = CFG["camera"]
-    h_cam = CFG["world"]["body_height_m"] + c["translation"][2]
+    c = cfg["camera"]
+    h_cam = cfg["world"]["body_height_m"] + c["translation"][2]
     expect = h_cam / math.sin(math.radians(c["pitch_deg"]))          # centre ray hits the floor here
     v, u = c["height"] // 2, c["width"] // 2
     assert f.depth_m[v, u] == pytest.approx(expect, rel=0.02)
@@ -102,3 +105,26 @@ def test_speed_capped_by_real_limits():
     s.cmd_vel(5.0, 5.0, 5.0)
     _, vx, vy, wz = s.link.sport_client.calls[-1]
     assert (vx, vy, wz) == (CFG["limits"]["vx"], CFG["limits"]["vy"], CFG["limits"]["wz"])
+
+
+def test_vinyl_settings_keep_floor_marks_and_drop_red_on_walls():
+    """real_go2.yaml's `detector` section (red vinyl): a red patch on the floor is found and placed where it is; a
+    red patch on a wall (LiDAR points there) is dropped by the floor-only rule."""
+    import cv2
+    from perception.poi_detector import POIDetector, POIDetectorConfig
+    from real.investigation import detector_kw
+    wall = np.array([[2.5, y, z] for y in np.linspace(-1.5, 1.5, 61) for z in np.linspace(-0.25, 1.2, 30)])
+    s = session(wall, pose=(0.0, 0.0, 0.3, 0.0))
+    W, H = CFG["camera"]["width"], CFG["camera"]["height"]
+    probe = s.camera()
+    (uf, vf), (uw, vw) = probe.project(np.array([[1.5, 0.2, 0.0], [2.5, -0.5, 0.8]]))[0]
+    img = np.full((720, 1280, 3), 170, np.uint8)
+    sx, sy = 1280 / W, 720 / H
+    for u, v in ((uf, vf), (uw, vw)):
+        cv2.rectangle(img, (int(u * sx) - 22, int(v * sy) - 10), (int(u * sx) + 22, int(v * sy) + 10), (30, 30, 190), -1)
+    s.link.frame = lambda: (img, 2)
+    det = POIDetector(POIDetectorConfig(use_objects=False, **detector_kw(CFG)))
+    stains, _ = det.detect_frame(s.camera())
+    assert len(stains) == 1
+    assert stains[0].surface == "floor"
+    assert np.linalg.norm(stains[0].xyz[:2] - [1.5, 0.2]) < 0.08

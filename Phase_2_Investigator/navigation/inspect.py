@@ -72,7 +72,7 @@ def line_of_sight(grid, a, b, stop_short=0.15):
 EVIDENCE_FOVY = 55.0
 
 
-def standoff_views(nav, center, normal, n_views=3, spread_deg=25.0, radius=0.2):
+def standoff_views(nav, center, normal, n_views=3, spread_deg=25.0, radius=0.2, min_dist=None):
     """Robot positions (xy, distance, angle) for up to n_views views of a target.
 
     Each must be on free map cells with room around it and a clear line of sight
@@ -84,6 +84,8 @@ def standoff_views(nav, center, normal, n_views=3, spread_deg=25.0, radius=0.2):
     h = center[2]
     fit = radius / np.tan(np.radians(EVIDENCE_FOVY / 2)) * 1.1        # the whole region in the close-up
     dist = float(np.clip(max(abs(h - CAM_H) / np.tan(np.radians(35)), fit), 0.85, 2.2))
+    if min_dist is not None:                              # the caller knows its camera: e.g. floor in view
+        dist = max(dist, float(min_dist))
     if abs(n[2]) < 0.7:                                   # wall / vertical face
         base = n[:2] / np.linalg.norm(n[:2])
         wanted = [0.0, spread_deg, -spread_deg]

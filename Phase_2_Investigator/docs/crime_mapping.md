@@ -119,9 +119,48 @@ cp runs/td7_goal/best_td7.pt weights/td7_driver.pt                     # use it 
 
 # real dog (Wi-Fi, dog standing, someone ready to press SPACE; run in your own terminal)
 python scripts/check_real_adapter.py --scenario 5                       # real code path on the sim first
+python scripts/check_real_adapter.py --random 201 --explore 200 --patrol 120 --verify 240   # + verification
 python scripts/real_mission.py --ip 192.168.0.10 --dry-run              # senses only, never moves
-python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --patrol 180
+python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8           # full run: explore, patrol, verify
 ```
+
+## Real-dog run: evidence photos, windows, verification
+
+A real run has three phases: **explore** (LiDAR frontiers, paths planned around obstacles, up to `--explore`
+900 s), **patrol** (camera viewpoints until every reachable floor / wall surface was in view, `--patrol` 600 s),
+**verify** (`--verify` 420 s). `--extent W H` (default 8 x 8 m, centred on the start) must be bigger than the
+room: free space reaching its edge ends exploration early (that is what stopped the 3 x 3 m test run after 20 s).
+
+* **Evidence** (`analysis/verify.py`): every stain sighting is saved (`sightings/`, crops; `frames/`, annotated
+  frames, 1 per s) with where the dog and camera were. Every processed frame's camera pose is kept too.
+* **Verification**: sightings are clustered into candidates (one per mark). Each gets the number of frames it was
+  detected in, the number of frames it was *in view* (projected into the image, in range, not behind a wall), the
+  number of distinct viewpoints, and a rank by photo count. The dog then drives back to the 1-2 spots it saw
+  each candidate from most clearly (with room to turn), faces it, and takes 6 photos per view: detected in at
+  least half -> **confirmed**; in view but not detected -> **rejected**; not revisited -> **probable** (>= 6
+  frames, >= 2 viewpoints, hit ratio >= 0.3), **unconfirmed** (>= 3 frames) or **rejected**. Only confirmed +
+  probable stains go into the reconstruction. `report.html` shows every candidate with its photos and verdict.
+* **Windows** (`navigation/windows.py`): YOLO-World also looks for "window" / "glass door" (not POIs). Rays
+  through each detection's columns find the wall under it on the LiDAR map (labelled window); floor-length glass
+  the LiDAR saw through becomes a virtual wall at the floor line, so the planner stops there. A cell needs
+  detections (confidence >= 0.4) from 3 viewpoints 0.5 m / 30 deg apart. On sim scene r201 it found the
+  bathroom window and labelled one interior wall wrongly (YOLO-World calls pictures / doorways windows sometimes).
+* **Long runs**: results are checkpointed every 30 s (`progress.json`, `pois.json`, `sightings.json`); a dropped
+  camera frame is skipped; no LiDAR for 5 s (Wi-Fi lost) stops the dog and ends the run with what it has; any
+  crash still writes the outputs.
+* **Camera calibration** (`scripts/calibrate_camera.py`, 2026-12-02): one 9 x 9 cm red vinyl piece at 9 measured
+  floor spots, lens 37 cm high: pitch -1.3 deg (level, not the guessed 10 deg down), horizontal FOV 86.5 deg. Floor
+  positions: median error 7.7 cm (the old values: 77 cm, which is why the first real map placed stains wrongly).
+  The fitted yaw (-5.2 deg) was the tape line being off the dog's heading, so yaw is 0.
+* **Red-vinyl detection** (`real/real_go2.yaml`, `detector`): the sim-trained stain U-Net does not see the vinyl,
+  so the real dog uses the colour rules, without the "vivid red = dyed object" rule (vinyl is vivid red), on a
+  960 x 540 frame (a 9 cm piece 2 m away is ~36 px; ~10 px, mostly glare, at 480 x 270), floor stains only (the
+  lab's other faint red regions are all above the floor) and within 2.5 m. Glossy vinyl reflects the ceiling
+  lights at grazing angles, so the patrol counts floor as seen only 0.75-1.5 m from the camera, and the
+  verification counts a mark as in view only within 1.8 m.
+* Sim check, r201 (faint drip droplets, much harder than red vinyl): 15 candidates; the 3 rejected without a
+  revisit were all ~4 m from any true stain; 4 confirmed on revisit, all within 0.45 m of a true cluster;
+  several were not revisited (time budget, or blocked by the bed).
 
 ## Limitations
 
@@ -130,8 +169,8 @@ python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --pa
 * **Everything learned is simulation-trained.** The stain U-Net has only seen simulated stains and rooms; on the
   real dog compare it with the colour rules (`POIDetectorConfig(stain_model=None)`) before trusting it. YOLO-World
   is a general model, but the sim's props are simple boxes, so its object scores here say little.
-* **Real dog: untested.** The camera's field of view and mount (`real/real_go2.yaml`) are estimates; floor-stain
-  positions depend on the camera height and pitch. Calibrate before trusting positions. The real session was run
+* **Real dog: one short run so far.** The camera is calibrated (above); the lens's barrel distortion is not
+  modelled (up to ~20 cm error at the image edges). The real session was run
   against the simulator (`check_real_adapter.py`: attack 0.79 m, 0 collisions on scene 5).
 * **Low obstacles** (~0.2 m boxes) are seen late by the simulated LiDAR (lowest ray 7 deg down), so the dog
   sometimes brushes one with a leg: 33 contact episodes in 5 of 20 tuning missions with pure pursuit, 3 in 2 of

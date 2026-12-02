@@ -267,9 +267,9 @@ class Navigator:
         self.tick(0, 0, 0)
         return self.report(t0, wall0)
 
-    def patrol(self, max_time=300.0):
+    def patrol(self, max_time=300.0, max_viewpoints=25):
         from navigation.coverage import patrol
-        return patrol(self, self.coverage, max_time=max_time)
+        return patrol(self, self.coverage, max_time=max_time, max_viewpoints=max_viewpoints)
 
     def report(self, t0=0.0, wall0=None):
         path = np.array([(x, y) for _, x, y, _ in self.log.path])
