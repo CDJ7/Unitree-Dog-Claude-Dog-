@@ -11,6 +11,9 @@ origin at the body centre) and only ever reduces a velocity command:
     blocked only if that brings the body closer than gap_m to an obstacle (and closer than it already is).
     Earlier this blocked any turn with something inside the whole swept circle + gap (~0.49 m from the
     centre), which stopped the dog with 15 cm to spare beside it.
+  * any motion: the footprint is moved along the whole command for reaction_s; components that would bring the
+    body within gap_m of an obstacle (and closer than it already is) are dropped. This catches obstacles
+    diagonally off a corner, which the per-side rules above do not look at.
   * no fresh LiDAR or pose: everything is blocked.
 
 Pure numpy, no robot code: see tests/test_proximity_guard.py.
@@ -118,6 +121,34 @@ def limit(vx, vy, wz, clear, cfg):
             moving = footprint_gap(xy, cfg, vx, vy, wz, max(react, 0.25))
             if moving < gap and moving < now - 1e-3:               # would come within gap_m (or closer still)
                 wz = 0.0; blocked.append("turn")
+    # the whole motion against the real footprint: the side rules above only look straight ahead / behind /
+    # alongside the body, so an obstacle diagonally off a corner (the end of a wall when stepping sideways out
+    # of a gap) is caught only here. Keep as much of the command as passes, dropping components.
+    xy = getattr(clear, "xy", None)
+    if xy is not None and len(xy) and (vx or vy or wz):
+        horizon = max(react, 0.25)
+        now = footprint_gap(xy, cfg)
+
+        def ok(m):
+            mv = footprint_gap(xy, cfg, *m, horizon)
+            return mv >= gap or mv >= now - 1e-3
+
+        turns = cfg.get("check_turns", True)
+        wz_c = wz if turns else 0.0                                  # check_turns off: turning is never limited
+        if not ok((vx, vy, wz_c)):
+            names = {0: "forward" if vx > 0 else "back", 1: "left" if vy > 0 else "right", 2: "turn"}
+            full = (vx, vy, wz_c)
+            keep = None
+            drops = ((2,), (1,), (0,), (1, 2), (0, 2), (0, 1)) if turns else ((1,), (0,), (0, 1))
+            for drop in drops:
+                m = tuple(0.0 if i in drop else v for i, v in enumerate(full))
+                if any(m) and ok(m):
+                    keep = m
+                    break
+            keep = keep or (0.0, 0.0, 0.0)
+            blocked += [names[i] + " (corner)" for i in range(3) if full[i] and not keep[i]]
+            vx, vy = keep[0], keep[1]
+            wz = keep[2] if turns else wz
     return vx, vy, wz, blocked
 
 

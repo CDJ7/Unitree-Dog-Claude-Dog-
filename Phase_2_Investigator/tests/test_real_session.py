@@ -11,7 +11,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
-from real.go2_session import RealGo2Session  # noqa: E402
+from real.go2_session import RealGo2Session, load_proximity_guard  # noqa: E402
+pg = load_proximity_guard()
 
 CFG = yaml.safe_load(open(ROOT / "real/real_go2.yaml"))
 GUARD = yaml.safe_load(open(ROOT.parent / "go2_stream/config.yaml"))["proximity_guard"]
@@ -147,3 +148,38 @@ def test_guard_lets_the_dog_turn_with_15_cm_beside_it():
     s.cmd_vel(0.0, 0.0, 0.4)
     assert "turn" in s.blocked                                      # would swing the corner into it
     assert s.guard_allows(0.0, 0.0, -0.4)                           # turning the other way moves it away
+
+
+def test_backs_out_of_a_gap_too_narrow_to_turn_in():
+    """Run 20261202_173439: the dog walked into a 0.8 m gap (turning in place needs ~1.0 m with the 10 cm gap)
+    and every goal was behind it. Turning on the spot only (PurePursuit.command) pins it there; walking along
+    the path backwards / sideways (command_omni) through the real guard gets it out, never within 10 cm."""
+    from navigation.local import PurePursuit
+    from types import SimpleNamespace
+    wall = [(x, y) for x in np.arange(-2.0, 0.75, 0.04) for y in (-0.40, 0.40)] + \
+           [(0.70, y) for y in np.arange(-0.4, 0.41, 0.04)]                  # dead end ahead
+    wall = np.array([(x, y, z) for x, y in wall for z in (0.15, 0.35)])     # two voxel heights in the guard's band
+    path = np.array([[0.0, 0.0], [-1.0, 0.0], [-2.3, 0.0], [-2.6, 1.2]])      # out of the gap, then left
+
+    def drive(omni, steps=600, dt=0.1):
+        x, y, yaw = 0.0, 0.0, 0.0
+        pp, min_gap = PurePursuit(), np.inf
+        for _ in range(steps):
+            st = SimpleNamespace(position=np.array([x, y, 0.3]), yaw=yaw)
+            if omni:
+                vx, vy, wz, done = pp.command_omni(st, path)
+            else:
+                (vx, wz, done), vy = pp.command(st, path), 0.0
+            if done:
+                return True, min_gap
+            body = pg.odom_to_body(wall, (x, y, 0.3), yaw)
+            c = pg.clearances(body, GUARD)
+            min_gap = min(min_gap, pg.footprint_gap(body[:, :2], GUARD))
+            vx, vy, wz, _ = pg.limit(vx, vy, wz, c, GUARD)
+            x += (vx * np.cos(yaw) - vy * np.sin(yaw)) * dt
+            y += (vx * np.sin(yaw) + vy * np.cos(yaw)) * dt
+            yaw += wz * dt
+        return False, min_gap
+    assert drive(omni=False)[0] is False                    # the old follower: pinned
+    ok, gap = drive(omni=True)
+    assert ok and gap >= GUARD["gap_m"] - 0.02

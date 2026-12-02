@@ -81,6 +81,12 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="connect, stand-check and sense for 20 s; never move")
     ap.add_argument("--config", default=str(ROOT / "real/real_go2.yaml"))
     a = ap.parse_args()
+    import signal
+
+    def _stop(signum, _frame):                  # kill / a background job's SIGINT: stop like SPACE (outputs kept)
+        raise KeyboardInterrupt(f"signal {signum}")
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)         # background jobs inherit SIGINT as ignored: take it back
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation"):
         logging.getLogger(n).setLevel(logging.INFO)
@@ -157,7 +163,7 @@ def main():
                                           half_width=g["body_half_width_m"], corridor_margin=0.0,
                                           stop_dist=g["gap_m"] + 0.02, slow_dist=g["gap_m"] + 0.35))
         nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook], safety=safety,
-                        tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01)
+                        tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01, holonomic=True)
         cov = cfg.get("coverage", {})
         if cov:                                  # the real camera's FOV, and how near the vinyl must be to be seen
             from navigation.coverage import CameraCoverage

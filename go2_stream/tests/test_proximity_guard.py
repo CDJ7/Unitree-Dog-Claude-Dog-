@@ -114,3 +114,15 @@ def test_teleop_velocity_filter_applied():
     finally:
         t.shutdown()
     assert moves and all(m[0] == 0.0 and m[2] == 0.3 for m in moves)
+
+
+def test_obstacle_off_a_corner_blocks_the_move_towards_it():
+    # the end of a wall 5 cm beyond the front-left corner, diagonally: not ahead, not alongside
+    hw, front = CFG["body_half_width_m"], CFG["body_front_m"]
+    post = np.array([[front + 0.04, hw + 0.04, 0.0]] * 3)
+    c = pg.clearances(post, CFG)
+    assert c["front"] == math.inf and c["left"] == math.inf            # the side rules do not see it
+    vx, vy, wz, blocked = pg.limit(0.0, 0.15, 0.0, c, CFG)              # stepping left, past it
+    assert vy == 0.0 and blocked == ["left (corner)"]
+    assert pg.limit(0.0, -0.15, 0.0, c, CFG)[1] == -0.15               # stepping right, away: fine
+    assert pg.limit(-0.15, 0.0, 0.0, c, CFG)[0] == -0.15               # backing away: fine

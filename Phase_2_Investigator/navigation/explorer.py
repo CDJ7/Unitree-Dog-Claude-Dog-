@@ -47,12 +47,13 @@ class NavLog:
 
 class Navigator:
     def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True, tight_radius=TIGHT_RADIUS,
-                 safety=None):
+                 safety=None, holonomic=False):
         self.sim = sim
         self.vel = SimVelocity(sim, NAV_LIMITS)
         self.safety = safety or SafetyLayer()
         self.tight_radius = tight_radius
         self.follower = PurePursuit()
+        self.holonomic = holonomic               # walk sideways / backwards along the path (the real Go2)
         self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
         st = sim.state()
         if grid is None:
@@ -168,7 +169,9 @@ class Navigator:
                 best, best_t = d, self.sim.time
             if self.safety.turn_blocked:
                 blocked_since = blocked_since or self.sim.time
-                if self.sim.time - blocked_since > 1.0 and recoveries < 8:
+                # (walking omnidirectionally, a refused turn is fine as long as the robot still gets closer)
+                if self.sim.time - blocked_since > 1.0 and recoveries < 8 and \
+                        (not self.holonomic or self.sim.time - best_t > 2.0):
                     # cannot turn on the spot: a short collision-free arc (three-point turn)
                     tgt = path[min(len(path) - 1, 3)]
                     err = (np.arctan2(tgt[1] - st.position[1], tgt[0] - st.position[0]) - st.yaw + np.pi) \
@@ -203,6 +206,10 @@ class Navigator:
                 bumped = len(self.log.collisions) > n_coll
                 n_coll = len(self.log.collisions)
                 vx, vy, wz, done = self.driver.command(st, path, self.scan, bumped)
+            elif self.holonomic:
+                vx, vy, wz, done = self.follower.command_omni(st, path)
+                if self._clear_at(st.position[:2]) < 0.40:
+                    vx, vy = vx * 0.5, vy * 0.5
             else:
                 vx, wz, done = self.follower.command(st, path)
                 if self._clear_at(st.position[:2]) < 0.40:

@@ -156,6 +156,18 @@ class SafetyLayer:
         return None if best is None else best[1]
 
 
+def densify(path, step=0.05):
+    """The path with points every `step` m along each segment."""
+    path = np.asarray(path, float).reshape(-1, 2)
+    if len(path) < 2:
+        return path
+    out = [path[:1]]
+    for a, b in zip(path[:-1], path[1:]):
+        n = max(int(np.ceil(np.linalg.norm(b - a) / step)), 1)
+        out.append(a + (b - a) * (np.arange(1, n + 1) / n)[:, None])
+    return np.vstack(out)
+
+
 class PurePursuit:
     def __init__(self, lookahead=0.45, v_max=NAV_LIMITS.vx, w_max=NAV_LIMITS.wz, goal_tol=0.15,
                  turn_in_place=0.9):
@@ -170,6 +182,7 @@ class PurePursuit:
         d_goal = np.linalg.norm(path[-1] - pos)
         if d_goal < self.goal_tol:
             return 0.0, 0.0, True
+        path = densify(path)            # simplified paths have vertices metres apart: "nearest vertex" can be behind
         i0 = int(np.argmin(np.linalg.norm(path - pos, axis=1)))
         ahead = path[i0:]
         dist = np.linalg.norm(ahead - pos, axis=1)
@@ -183,6 +196,30 @@ class PurePursuit:
         vx = self.v_max * max(0.2, np.cos(err)) * min(1.0, d_goal / 0.4 + 0.3)
         wz = float(np.clip(2.0 * err, -self.w_max, self.w_max))
         return float(vx), wz, False
+
+
+    def command_omni(self, state, path, vy_max=NAV_LIMITS.vy, v_back=NAV_LIMITS.vx / 2):
+        """(vx, vy, wz, done) for a robot that can walk sideways and backwards (the Go2).
+
+        Like command(), but when the path is far off the heading the robot does not only turn on the spot: it
+        walks towards the path's lookahead point in whatever body direction that is (backwards, sideways) while
+        turning to face it. If the turn is refused (a gap narrower than the turning circle), the walking still
+        goes through, so the robot backs / sidesteps out until it has room to turn."""
+        vx, wz, done = self.command(state, path)
+        if done or vx != 0.0:
+            return vx, 0.0, wz, done
+        pos = state.position[:2]
+        path = densify(path)
+        i0 = int(np.argmin(np.linalg.norm(path - pos, axis=1)))
+        ahead = path[i0:]
+        dist = np.linalg.norm(ahead - pos, axis=1)
+        far = np.flatnonzero(dist >= self.lookahead)
+        target = ahead[far[0]] if len(far) else path[-1]
+        dx, dy = target - pos
+        err = float((np.arctan2(dy, dx) - state.yaw + np.pi) % (2 * np.pi) - np.pi)
+        bx, by = np.cos(err), np.sin(err)                 # direction to the target in the body frame
+        k = min(vy_max / max(abs(by), 1e-6), v_back / max(-bx, 1e-6) if bx < 0 else self.v_max)
+        return float(k * bx), float(k * by), wz, False
 
 
 def turn_towards(state, target_xy, w_max=NAV_LIMITS.wz, tol=0.06):
