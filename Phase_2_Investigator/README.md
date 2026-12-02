@@ -1,78 +1,195 @@
-# Phase 2: Crime Scene Investigator (simulation)
+# ENG 6010 Phase 2: a Unitree Go2 crime-scene investigator
 
-A simulated Unitree Go2 explores an indoor scene containing simulated
-bloodstain patterns (non-graphic red decals), finds stains, and analyses them:
-impact angles, directionality, area of origin, pattern (mechanism)
-classification and the weapon categories the pattern is *consistent with*.
-Forensic-science education project; people appear only as simple mannequins.
+A Unitree Go2 searches a room for bloodstains, keeps off them, photographs them, and writes a report of
+what the patterns suggest. It works in a MuJoCo model of furnished houses with physically simulated blood
+spatter (non-graphic red stains; people appear only as simple mannequins). The same navigation stack is
+connected to the real dog.
 
-**Status (29 Oct 2026):** Stage A (simulation) is built: A1-A6 and the Stage A checklist with
-evidence ([docs/stage_a_checklist.md](docs/stage_a_checklist.md)). Waiting for confirmation before
-Stage B (analysis + GUI). The BPA maths and mechanism classifier built earlier stay untouched until then.
-Plan: [docs/plan.md](docs/plan.md).
+The project has three stages:
+- **Stage A, the simulated crime scene:** spatter physics, scenarios, exploration and inspection.
+- **Stage R, the dog maps the room itself:** LiDAR exploration, and zone tags from the camera.
+- **Stage C, the crime-scene search:** a stain detector, an evidence map, keep-out, close-ups and the
+  stain analysis.
 
-## Setup (Windows + WSL2 Ubuntu 22.04, or native Ubuntu 22.04)
+**Every number in this document is read from a result file that a script in this folder wrote.** The
+file is named next to each table, and the command that produces it is in [section 3](#3-setup-and-reproduction).
+Everything in sections 4–7 runs **in simulation**. The real-dog software is written and tested against the
+simulator, but has **not yet run on the dog** (section 8).
+
+| Document | What it is for |
+|---|---|
+| [`REPORT.md`](REPORT.md) / [`Phase2_Report.pdf`](Phase2_Report.pdf) (19 pages) | The full technical report: methods, results, discussion |
+| [`LAB_PLAN.md`](LAB_PLAN.md) | **In the lab with the real dog today? Start here.** The step-by-step session walkthrough |
+| [`real_robot/LAB.md`](real_robot/LAB.md) | **Collecting data?** The hands-on walkthrough of every data session (Session 0 needs no stain prints) |
+| [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md) | The plan for all real-dog data: sessions, prints, ground truth, Roboflow labelling |
+| [`real_robot/README.md`](real_robot/README.md) | The real-dog commands: setup, connection, mapping, go-to-zone, troubleshooting |
+| [`docs/STATUS.md`](docs/STATUS.md) | Where everything stands, what comes next, lessons learned |
+| [`docs/real_robot_plan.md`](docs/real_robot_plan.md) | The step plan R0–R7 and C1–C6 |
+
+![The dog's own zone map](docs/media/stage_r/sim_r1854_zone_map.png)
+
+*The Go2's own map of an unseen house-185 scene (r1854), built with no labels: obstacles black, zones in
+colour (darker = more camera votes), its path in blue, and each zone's goal point.
+Video: [`sim_r1854_map_building.mp4`](docs/media/stage_r/sim_r1854_map_building.mp4).*
+
+**Results at a glance (simulation)**
+
+| | Result | Details |
+|---|---|---|
+| **Stage A** simulated crime scene | Stains have W/L = sin α within 0.03 (20°–70°); 5 hand-made scenarios; the dog explores all five with **0 collisions** | [section 4](#4-stage-a-the-simulated-crime-scene) |
+| **BPA** on ideal measurements | Impact angle **1.9°** median error; gravity-corrected area of origin **0.12 m** median (straight lines: 0.70 m); mechanism classifier **0.94** | [section 5](#5-bloodstain-analysis-on-ideal-measurements) |
+| **Stage R** the dog maps the room | All **4/4** zone goal points in the right zone, 0 collisions; go-to-zone **4/4**; after a 40° / 2.5 m odometry offset, relocalised within 2 cm and 2°, then **2/2** | [section 6](#6-stage-r-the-dog-maps-the-room-and-tags-its-zones) |
+| **Stage C** stain detector | CPU only: precision **0.919**, recall **0.973**; 4.8 % of same-red distractors flagged | [section 7.1](#71-stain-detector-c2) |
+| **Stage C** keep-out | Floor stains walked over in scenario 1: **24/84** with keep-out, 56/84 without | [section 7.3](#73-keep-out-c4) |
+| **Stage C** full mission | 0 of 15 distractors flagged, 0 collisions; mechanism right in **5/5** analysed groups; area of origin **0.40–0.68 m** from the truth | [section 7.5](#75-the-full-mission-on-all-five-scenarios) |
+
+---
+
+## Contents
+1. [Background and motivation](#1-background-and-motivation)
+2. [System overview](#2-system-overview)
+3. [Setup and reproduction](#3-setup-and-reproduction)
+4. [Stage A: the simulated crime scene](#4-stage-a-the-simulated-crime-scene)
+5. [Bloodstain analysis on ideal measurements](#5-bloodstain-analysis-on-ideal-measurements)
+6. [Stage R: the dog maps the room and tags its zones](#6-stage-r-the-dog-maps-the-room-and-tags-its-zones)
+7. [Stage C: the crime-scene search](#7-stage-c-the-crime-scene-search)
+8. [The real dog: what is ready, and the data plan](#8-the-real-dog-what-is-ready-and-the-data-plan)
+9. [Limitations and future work](#9-limitations-and-future-work)
+10. [How Phase 2 builds on Test 1 and Test 2](#10-how-phase-2-builds-on-test-1-and-test-2)
+11. [Repository layout and what is not in git](#11-repository-layout-and-what-is-not-in-git)
+12. [References](#12-references)
+
+---
+
+## 1. Background and motivation
+
+A crime scene has to be documented completely without being changed. Every person who walks through it
+risks contaminating the evidence: a shoe print in a pool, a smeared drip trail. A quadruped robot can
+survey the scene first:
+- it fits through cluttered rooms;
+- it carries a camera and a LiDAR;
+- it can be made to **never step on evidence**.
+
+**Bloodstain pattern analysis (BPA)** then reads the stains:
+- the **impact angle** from each stain's shape: an elliptical stain has width / length = sin α;
+- the **direction of travel** from its tail;
+- the **area of origin**, by tracing the drops back;
+- the **mechanism** (impact, cast-off, projected, drip, transfer). The mechanism constrains what kind of
+  event, and what weapon category, the pattern is *consistent with*. The analysis never claims more than
+  that.
+
+**Phase 2 builds the whole chain on the Unitree Go2:** a simulated crime scene to develop and score
+against (Stage A), a robot that maps the room on its own (Stage R), and a search that finds, protects,
+photographs and analyses the evidence using only the robot's own sensors (Stage C). It continues Test 1
+(the real-dog software) and Test 2 (the zone classifier), which are finished; section 10 says what is
+reused.
+
+---
+
+## 2. System overview
+
+```mermaid
+flowchart LR
+  subgraph SIMR[Simulator, sim_env/]
+    SC[Scenario YAML<br/>or random seed] --> SP[Spatter physics<br/>ballistic + drag,<br/>ray-cast landing]
+    SP --> GT[(Ground truth)]
+    SP --> MJ[MuJoCo Go2<br/>gait, LiDAR, IMU, RGB-D]
+  end
+  subgraph REAL[Real Go2, real_robot/]
+    L1[L1 LiDAR, odometry,<br/>camera] --> RS[RealGo2Session<br/>same API as the simulator]
+  end
+  MJ --> NAV
+  RS --> NAV[Navigation<br/>occupancy grid, frontiers,<br/>planner, safety layer]
+  NAV --> ZM[Stage R: zone map<br/>classifier votes per place]
+  NAV --> DET[Stage C: stain detector<br/>720p frames]
+  DET --> EM[Evidence map<br/>clusters, keep-out]
+  EM --> NAV
+  EM --> CU[Close-up tour]
+  CU --> AN[Measurement +<br/>scene report]
+  GT -.scoring only.-> SCORE[Scores vs ground truth]
+  ZM -.-> SCORE
+  EM -.-> SCORE
+  AN -.-> SCORE
+```
+
+| Part | Folder | What it does |
+|---|---|---|
+| Simulator | `sim_env/` | syswonder's MuJoCo Go2 simulator, run in-process: walking gait, MID-360 LiDAR, IMU, RGB-D camera, houses 185 and 186. Plus our spatter generator, scenarios, event playback, run recorder and COCO export |
+| Navigation | `navigation/` | 5 cm LiDAR occupancy grid with a low-obstacle layer; frontier exploration; minimum-cost planner; pure pursuit; safety layer; escape moves; inspection and close-up tours; keep-out layer ([`navigation/README.md`](navigation/README.md)) |
+| Mapping | `mapping/` | Zone map (camera votes per place, from all headings); mapper (frontiers, look-arounds, viewpoint coverage); relocalisation by scan matching; evidence map |
+| Perception | `perception/` | Zone classifier (Test 2's ResNet18 checkpoints); stain detector (red regions, features, random forest); trained models in `perception/models/` |
+| Analysis | `analysis/` | BPA measurement (ellipse, angle, direction), area of origin, mechanism classifier; close-up measurement; scene report |
+| Real robot | `real_robot/` | `RealGo2Session`: the real dog behind the simulator's session interface. `SimLink` runs the exact real-robot code path against the simulator |
+| Scripts | `scripts/` | One script per task (sections 3, 6, 7, 8) |
+| Training / evaluation | `training/`, `evaluation/` | Detector and classifier training; BPA evaluation |
+
+**One stack, two robots.** Navigation, mapping and the search talk to a *session* object. That is either
+the simulator (`sim_env.runtime.SimSession`) or the real dog (`real_robot.session.RealGo2Session`). So
+everything in sections 6 and 7 runs on the real dog unchanged, and `--link sim` tests that exact code
+path in simulation.
+
+---
+
+## 3. Setup and reproduction
+
+**Laptop:** native Linux (Ubuntu 22.04 / 24.04), Python 3.10+, driven from a terminal. A GPU helps
+rendering but isn't required; the stain detector and classifiers run on the CPU. Phase 2 uses at most
+`PHASE2_THREADS` threads (default 2), so it can run next to other robot software (a TurtleBot / ROS 2
+terminal).
 
 ```bash
-git clone https://github.com/CDJ7/Unitree-Dog-Claude-Dog-.git ~/Unitree-Dog-Claude-Dog-   # under ~, NOT /mnt/c
-cd ~/Unitree-Dog-Claude-Dog- && git checkout phase2-csi
-cd Phase_2_Investigator
-python3 -m venv ~/go2venv && source ~/go2venv/bin/activate   # or reuse an existing Python 3.10+ venv
-./scripts/setup.sh --check     # read-only: WSL2, GPU, WSLg, Python, rendering
+git clone https://github.com/CDJ7/Unitree-Dog-Claude-Dog-.git ~/Unitree-Dog-Claude-Dog-
+cd ~/Unitree-Dog-Claude-Dog-/Phase_2_Investigator
+python3 -m venv ~/go2venv && source ~/go2venv/bin/activate     # or reuse Test 1's venv
+./scripts/setup.sh --check     # read-only: GPU, Python, rendering
 ./scripts/setup.sh             # simulator submodule (~520 MB, shallow) + Python packages
-python -m pytest               # unit tests (~40 s)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # zone classifier
+python -m pytest -q            # 99 tests, about 2 minutes
 ```
 
-WSL notes:
-- GPU: `nvidia-smi` must work inside WSL. That comes from the **Windows** NVIDIA driver; never install a Linux NVIDIA driver inside WSL.
-- Windows: the MuJoCo viewer and our sensor/teleop windows (both GLFW, no Qt) open through WSLg. If no window appears, run `wsl --update` in PowerShell, then `wsl --shutdown`.
-- Docker, ROS 2 and Robonix are not needed. We run the simulator's own Python classes in-process ([plan section 2](docs/plan.md#2-simulator-route)).
-- On native Ubuntu everything is the same; windows open on the normal desktop.
+For the real dog you also need Test 1's CycloneDDS and Unitree SDK setup, and the lab zone classifier
+file: see [`real_robot/README.md`](real_robot/README.md) section 1.
 
-## Run the simulator (Stage A)
+<details><summary>Windows + WSL2 instead of native Linux</summary>
 
-One command, any scenario, any mode:
+Clone under `~`, not `/mnt/c`. `nvidia-smi` must work inside WSL: that comes from the **Windows** NVIDIA
+driver; never install a Linux NVIDIA driver inside WSL. The MuJoCo viewer and our windows (GLFW, no Qt)
+open through WSLg; if no window appears, run `wsl --update` then `wsl --shutdown` in PowerShell.
+</details>
 
-```bash
-./scripts/run_sim.sh --scenario 1                               # teleop in the MuJoCo viewer
-./scripts/run_sim.sh --scenario 1 --mode sensors                # live sensor viewer (drive with the keys)
-./scripts/run_sim.sh --scenario 1 --mode explore --viewer       # autonomous exploration, watched live
-./scripts/run_sim.sh --scenario 1 --mode inspect                # explore + camera patrol + inspect stains
-./scripts/run_sim.sh --scenario 1 --mode playback --viewer      # event reenactment (MP4 without --viewer)
-./scripts/run_sim.sh --scenario 2 --mode record                 # record camera/depth/LiDAR/poses (A6)
-./scripts/run_sim.sh --mode dataset                             # COCO dataset of stain regions (A6)
-./scripts/run_sim.sh --scenario 3 --mode render                 # overview sheet of a scenario
-./scripts/run_sim.sh --random 7 --mode explore                  # a seeded random scenario
-./scripts/run_sim.sh --mode check                               # A1 check: walking + every sensor
-```
+**Reproducing every result.** Outputs go to `outputs/` (gitignored); the files quoted in this README are
+copies in `docs/media/` and `evaluation/results/`.
 
-The first launch of a scenario builds it (spatter landing on the real scene, about 10 s) and caches
-it in `sim_env/build/`. Outputs go to `outputs/`, `runs/` and `datasets/` (all gitignored).
+| Result | Command | Time | Result file |
+|---|---|---|---|
+| Stage A checks (walking + every sensor) | `python scripts/check_sim.py --env scenesmith_house_185 --json docs/media/a1_check.json` | minutes | `docs/media/a1_check.json` |
+| BPA on ideal measurements (section 5) | `python evaluation/run_bpa_eval.py` | 5–10 min | `evaluation/results/bpa_eval.json` |
+| Mechanism classifier, ideal (section 5) | `python training/train_mechanism_classifier.py` | 2 min | `evaluation/results/mechanism_classifier.json` |
+| Stage R mapping (section 6.3) | `python scripts/map_zones.py --random 1854 --video` | minutes (323 s of robot time) | `docs/media/stage_r/sim_r1854_map_report.json` |
+| Go to zone | `python scripts/goto_zone.py --map outputs/zone_map/r1854 --zone victim_area bed_area lounge_area desk_entry_area` | minutes | `docs/media/stage_r/sim_goto_4zones.json` |
+| Relocalisation, real-robot code path | `python scripts/goto_zone.py --map outputs/zone_map/r1854 --backend real --link sim --odom-offset 1.5 -2 40 --zone bed_area` | minutes | `docs/media/stage_r/sim_goto_relocalised.json` |
+| Stain detector (section 7.1) | `python training/train_stain_detector.py` | ~25 min | `docs/media/stage_c/detector_metrics.json` |
+| Close-up mechanism classifier (section 7.4) | `python training/train_mechanism_simclose.py` | ~1 h | `docs/media/stage_c/mechanism_simclose.json` |
+| Full mission (sections 7.2–7.5) | `python scripts/investigate.py --scenario 1 [--no-keepout] [--camera-height 1.0] [--video]` | ~12 min (S1: 694 s wall time) | `docs/media/stage_c/s*_report*.json` |
+| Re-analyse with another classifier | `python scripts/reanalyse.py outputs/investigate/* --model ideal` | 1 min | `docs/media/stage_c/missions_ideal.json` |
+| The report as PDF | `bash report/build_pdf.sh` | 1 min | `Phase2_Report.pdf` |
 
-### Scenarios
+---
 
-| # | Scenario | Where | Events | Weapon category |
-|---|---|---|---|---|
-| 1 | `s1_living_room_blunt` | house 185 living room | impact on the west wall, cast-off back-swing onto the floor | blunt (pipe) |
-| 2 | `s2_living_room_projected` | house 185 desk corner + bathroom | projected (arterial-style) on the east wall, drip trail through the door | edged (knife) |
-| 3 | `s3_bedroom_fall` | house 186 bedroom (north-east) | low impact (head on nightstand), drip, hand smear on the wall | none (fall) |
-| 4 | `s4_bedroom_castoff` | house 186 bedroom (desk) | stab: small impact on the south wall, two overhead cast-off swings onto the bed | edged (knife) |
-| 5 | `s5_simple_room_bat` | `csi_simple_room` (our package) | impact on the south wall, drag smear on the floor, drip trail from the bat | blunt (bat) |
+## 4. Stage A: the simulated crime scene
 
-Every scenario has:
-- mannequins (capsule figures; the victim in its final posture);
-- obstacles in the robot's path;
-- 3 red distractors (cushion, book, mug, towel) that are not blood.
+Source: [`docs/stage_a_checklist.md`](docs/stage_a_checklist.md), the tests, and `docs/media/a*`.
 
-Overview sheets are in `docs/media/a3_*.jpg`. `--random SEED` makes a seeded random scenario in any of the three environments.
+### 4.1 Simulator
 
-Ground truth (`sim_env/build/scenarios/<id>/ground_truth.json`) contains:
-- every event: origin, mechanism, weapon category, swing path, and each droplet's launch, impact point, impact angle and direction;
-- every stain and smear;
-- mannequins, obstacles and distractors;
-- the stain clusters, which are the inspection targets.
-
-### How the simulation works
+- **The simulator:** syswonder's MuJoCo Go2 simulator, using its own native Python classes (Go2 gait,
+  sensors, houses), run in-process and unmodified as a git submodule. Docker, ROS 2 and Robonix are not
+  needed ([plan section 2](docs/plan.md#2-simulator-route)). Our own environment, `csi_simple_room`, is
+  added through a symlink overlay with a merged manifest (`sim_env/environments.py`).
+- **Sensors:** a MID-360 LiDAR model (1536 rays, −7° to 52°, 10 Hz, plus a 720-ray planar scan), IMU,
+  odometry (ground truth in simulation), and a 320×240 front RGB-D camera at 5 Hz. Close-ups are rendered
+  at 1920×1080.
+- **Gait limits:** 0.4 m/s forward, 0.15 m/s sideways, 0.5 rad/s.
 
 ```mermaid
 flowchart LR
@@ -91,114 +208,246 @@ flowchart LR
   SIM --> DS[COCO dataset]
 ```
 
-- **Simulator:** the syswonder simulator's own native Python classes (Go2 gait, sensors, houses) run in-process, unmodified (git submodule). Our environment package `csi_simple_room` is added through a symlink overlay with a merged manifest (`sim_env/environments.py`).
-- **Spatter** (`sim_env/spatter/`): the physics-based generator. It lands droplets in the simulator through `MjSurfaces`, which ray-casts each flight step against the visible meshes, so stains sit where the camera sees surfaces.
-- **Stains as geometry:** MuJoCo 3.3.7 drops texture alpha, so each stain is a flat ellipsoid with the ground-truth width, length (W/L = sin α) and direction, plus a tail and satellites. Smears are streaking chains.
-- **Navigation** (`navigation/`, see [navigation/README.md](navigation/README.md)):
-  - a LiDAR occupancy grid, with a persistent layer for low obstacles;
-  - frontier exploration;
-  - a camera-coverage patrol, so the camera actually looks at every reachable surface;
-  - minimum-cost planning, pure pursuit and a safety layer (slows at 0.6 m, stops at 0.2 m, never turns into an obstacle, escape manoeuvres);
-  - collision logging and the inspect behaviour.
-- **Inspection:** for each stain region (ground-truth clusters for now; detections in Stage B), the robot stands off at 2-3 angles with line of sight. It saves the 320x240 sensor frame and a 1920x1080 close-up with depth, K and pose.
-- **Event playback** (`sim_env/playback.py`):
-  - the attacker's arm and weapon follow the swing;
-  - droplets fly their exact trajectories, and each stain appears when its droplet lands;
-  - smears grow behind a hand;
-  - the victim walks or collapses.
+### 4.2 Spatter in the simulator
 
-  Input is a list of `EventDescription`s: from ground truth now, from the analysis in Stage B (`--from-descriptions` shows that path).
-- **Data export:** the run recorder and the COCO dataset builder. Formats are in [docs/recording_format.md](docs/recording_format.md).
+The generator is in `sim_env/spatter/`.
+- **Launch:** droplets leave an origin according to a mechanism: impact, cast-off, projected, drip, or
+  transfer (a smear).
+- **Flight:** each droplet flies under gravity and quadratic drag. Every flight step is ray-cast against
+  the visible scene (`MjSurfaces`), so stains land where the camera sees surfaces: walls, floor,
+  furniture.
+- **Stains as geometry:** MuJoCo 3.3.7 drops texture alpha, so each stain is a flat ellipsoid with the
+  ground-truth width, length (W/L = sin α) and direction, plus a tail and satellites. Smears are streaking
+  chains.
+- **Ground truth** (`sim_env/build/scenarios/<id>/ground_truth.json`):
+  - every event: origin, mechanism, weapon category, swing path;
+  - each droplet's launch, impact point, impact angle and direction;
+  - every stain and smear; the mannequins, obstacles and distractors;
+  - the stain clusters, which are the inspection targets.
+- **Tests:** landing within 1 mm and 0.5° of an analytic reference; rendered stains satisfy W/L = sin α
+  within 0.03 between 20° and 70°, with orientation within 4°; all five mechanisms generate and render.
 
-### Teleop keys
+### 4.3 Scenarios
 
-Click the window first.
+| # | Scenario | Where | Events | Weapon category | Stains | Clusters |
+|---|---|---|---|---|---|---|
+| 1 | `s1_living_room_blunt` | house 185 living room | impact on the west wall, cast-off back-swing onto the floor | blunt (pipe) | 504 | 7 |
+| 2 | `s2_living_room_projected` | house 185 desk corner + bathroom | projected (arterial-style) on the east wall, drip trail through the door | edged (knife) | 155 | 4 |
+| 3 | `s3_bedroom_fall` | house 186 bedroom (north-east) | low impact (head on nightstand), drip, hand smear on the wall | none (fall) | 158 | 6 |
+| 4 | `s4_bedroom_castoff` | house 186 bedroom (desk) | stab: small impact on the south wall, two overhead cast-off swings onto the bed | edged (knife) | 313 | 19 |
+| 5 | `s5_simple_room_bat` | `csi_simple_room` (our package) | impact on the south wall, drag smear on the floor, drip trail from the bat | blunt (bat) | 470 | 7 |
 
-| Key | Action |
-|---|---|
-| W / S | forward / back |
-| A / D | turn left / right |
-| Q / E | strafe left / right |
-| Space | stop |
-| R | reset |
-| Esc | quit |
+Every scenario also has mannequins (capsule figures; the victim in its final posture), obstacles in the
+robot's path, and **3 red distractors** (a towel, mug, cushion or book) that are not blood.
+`--random SEED` makes seeded random scenarios in any of the three environments. The configurations are in
+`sim_env/scenarios/configs/`; `sim_env/scenarios/analytic/` holds four older analytic scenarios used by
+the simulator-free BPA tools (section 5).
 
-Speeds latch: each press adds one step (0.1 m/s, 0.25 rad/s, 0.05 m/s strafe) up to the gait's limits (0.4 m/s, 0.5 rad/s, 0.15 m/s).
+![Scenario 1 overview](docs/media/a3_s1_living_room_blunt.jpg)
 
-The sensor viewer shows:
-- front RGB (320x240, 60 deg FOV) and depth;
-- a third-person view;
-- the 2D LiDAR scan;
-- the 3D LiDAR cloud from above, with the odometry path, and from the side;
-- IMU, odometry and command readouts.
+*Figure 4.1: scenario 1, the scene, the spatter and its ground truth. Sheets for all five:
+`docs/media/a3_*.jpg`.*
 
-### Interfaces for Stage B
+### 4.4 Running the simulator
 
-`sim_env/interfaces.py` defines these types; live sessions and recorded runs produce the same ones.
+```bash
+./scripts/run_sim.sh --scenario 1                               # teleop in the MuJoCo viewer
+./scripts/run_sim.sh --scenario 1 --mode sensors                # live sensor viewer (drive with the keys)
+./scripts/run_sim.sh --scenario 1 --mode explore --viewer       # autonomous exploration, watched live
+./scripts/run_sim.sh --scenario 1 --mode inspect                # explore + camera patrol + inspect stains
+./scripts/run_sim.sh --scenario 1 --mode playback --viewer      # event reenactment (MP4 without --viewer)
+./scripts/run_sim.sh --scenario 2 --mode record                 # record camera/depth/LiDAR/poses
+./scripts/run_sim.sh --mode dataset                             # COCO dataset of stain regions
+./scripts/run_sim.sh --scenario 3 --mode render                 # overview sheet of a scenario
+./scripts/run_sim.sh --random 7 --mode explore                  # a seeded random scenario
+./scripts/run_sim.sh --mode check                               # walking + every sensor
+```
+
+The first launch of a scenario builds it (spatter landing on the scene, about 10 s) and caches it in
+`sim_env/build/`.
+
+**Teleop keys** (click the window first). Speeds latch: each press adds one step (0.1 m/s, 0.25 rad/s,
+0.05 m/s strafe) up to the gait's limits.
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| W / S | forward / back | Q / E | strafe left / right |
+| A / D | turn left / right | Space | stop |
+| R | reset | Esc | quit |
+
+The **sensor viewer** shows the front RGB and depth, a third-person view, the 2-D LiDAR scan, the 3-D
+cloud from above (with the odometry path) and from the side, and the IMU, odometry and command readouts.
+
+![Sensor viewer](docs/media/a1_sensors_house185.gif)
+
+*Figure 4.2: the sensor viewer in house 185.*
+
+### 4.5 Exploration and inspection with ground-truth targets
+
+The robot explores each scenario on its own (frontiers), then runs a camera-coverage patrol so the
+camera actually looks at every reachable surface. For each stain cluster it then stands off at 2–3
+angles with line of sight and takes the 320×240 frame plus a 1920×1080 close-up with depth, intrinsics
+and pose. (Stage C replaces the ground-truth targets with the dog's own detections.)
+
+| Scenario | Path | Camera coverage (surfaces / floor) | Collisions | Inspection |
+|---|---|---|---|---|
+| S1 | 53 m | 73 % / 81 % | 0 | 5/5 targets |
+| S2 | 14 m | 60 % / 78 % | 0 | 2/2 |
+| S3 | 9 m | 64 % / 79 % | 0 | 2/2 (stains partly hidden by the victim) |
+| S4 | 13 m | 54 % / 70 % | 0 | 2/4 (the south wall has no reachable view) |
+| S5 | 45 m | 59 % / 54 % | 0 | 6/6 |
+
+*Source: [`docs/stage_a_checklist.md`](docs/stage_a_checklist.md).*
+
+![Scenario 1 exploration map](docs/media/a4_s1_living_room_blunt_map.jpg)
+
+*Figure 4.3: scenario 1 after exploration and inspection: the map, the path and the inspection views.*
+
+### 4.6 Event playback, recorder and interfaces
+
+- **Event playback** (`sim_env/playback.py`): the attacker's arm and weapon follow the swing; droplets
+  fly their exact trajectories, and each stain appears when its droplet lands; smears grow behind a hand;
+  the victim walks or collapses. The input is a list of `EventDescription`s: from ground truth now, and
+  from the analysis later (`--from-descriptions` shows that path).
+- **Data export:** a run recorder and a COCO stain dataset builder (`training/build_coco_dataset.py`).
+  The formats are in [`docs/recording_format.md`](docs/recording_format.md).
+
+![COCO samples](docs/media/a6_coco_samples.jpg)
+
+*Figure 4.4: samples of the simulator's COCO stain dataset, with automatic labels from MuJoCo's
+segmentation.*
+
+`sim_env/interfaces.py` defines the types that live sessions, the real dog and recorded runs all produce:
 
 | Type | Contents |
 |---|---|
 | `CameraFrame` | rgb, depth in metres, K, T_world_cam (OpenCV convention), `backproject`, `project` |
-| `LidarScan` | planar scan + 3D cloud, T_world_lidar |
+| `LidarScan` | planar scan + 3-D cloud, T_world_lidar |
 | `RobotState` | pose, velocity, IMU, last cmd_vel |
 | `EventDescription` | input to event playback |
 
-Driving goes through `navigation/velocity.py` (cmd_vel, speed limits, dead-man). Recorded runs are
-read back with `sim_env.recorder.RunReader`.
+Driving goes through `navigation/velocity.py` (cmd_vel, speed limits, dead-man). Recorded runs are read
+back with `sim_env.recorder.RunReader`.
 
-## Spatter, BPA and classifier (no simulator needed)
+---
+
+## 5. Bloodstain analysis on ideal measurements
+
+Source: `evaluation/results/bpa_eval.json` and `evaluation/results/mechanism_classifier.json`. These
+measure the analysis itself on ideal segmentations of the simulated stains: no robot, no camera.
+
+### 5.1 Method
+
+**BPA analysis** (`analysis/bpa/`):
+1. Fit an ellipse to each stain's body, excluding the tail, to get the impact angle (W/L = sin α) and
+   the travel direction.
+2. Undo the camera perspective using depth and the camera pose.
+3. Find the area of convergence on the surface.
+4. Find the area of origin with straight lines, the tangent method, or gravity-corrected ballistic
+   back-tracing.
+5. Report a 95 % uncertainty ellipsoid.
+
+**Mechanism classifier** (`analysis/classifier/`):
+- gradient boosting on 24 interpretable features of a stain group;
+- mechanisms map to weapon categories through `sim_env/config/weapon_mapping.yaml`, which also records
+  how reliable each inference is;
+- explanations always say "consistent with", never certainty.
 
 ```bash
-# spatter + ground truth + decal textures + 3D preview for built-in scenario 1
-python scripts/generate_scenario.py --scenario 1   # -> outputs/s1_living_room_blunt/
-python scripts/generate_scenario.py --random 42    # a random scenario
-python training/train_mechanism_classifier.py      # (Stage B) ~2 min
-python evaluation/run_bpa_eval.py                  # (Stage B) writes evaluation/results/*.png, ~5-10 min
+python scripts/generate_scenario.py --scenario 1   # spatter + ground truth, no simulator needed
+python evaluation/run_bpa_eval.py                  # the evaluation below
+python training/train_mechanism_classifier.py      # the ideal-data classifier
 ```
 
-## How it works
+### 5.2 Results
 
-```mermaid
-flowchart LR
-  SC[Scenario YAML] --> GEN[Spatter generator<br/>ballistic droplets, gravity + drag]
-  GEN --> GT[Ground truth JSON]
-  GEN --> DEC[Decal textures]
-  DEC --> SIM[MuJoCo scene<br/>next step]
-  SIM --> CAM[Camera mask + depth + pose]
-  GEN --> OBS[Simulated measurement<br/>evaluation/observe.py]
-  CAM --> BPA
-  OBS --> BPA[BPA analysis<br/>ellipse, angle, direction,<br/>convergence, origin]
-  BPA --> CLS[Mechanism classifier<br/>+ weapon category]
-  BPA --> EVAL[Evaluation vs ground truth]
-  GT --> EVAL
+| Measure | Result |
+|---|---|
+| Impact angle error, median / 90th percentile (2,341 stains, 34 scenarios) | **1.9°** / 6.5° |
+| Travel direction error, median; reversed | 0.6°; 1.7 % |
+| Area of origin, straight-line method, median error (33 events) | 0.70 m |
+| Area of origin, gravity-corrected, median error (90th percentile) | **0.12 m** (0.95 m) |
+| True origin inside the 95 % ellipsoid | 88 % |
+| Mechanism classifier, test accuracy (250 groups, split by scenario) | **0.94** |
+
+<p float="left">
+  <img src="evaluation/results/angle_error.png" width="49%" alt="impact angle error"/>
+  <img src="evaluation/results/origin_error.png" width="49%" alt="area of origin error"/>
+</p>
+
+*Figure 5.1: impact-angle error (left) and area-of-origin error by method (right).*
+
+### 5.3 Discussion
+
+- **The straight-line method over-estimates the height.** That is the textbook bias of string methods.
+  Tracing the drops back along ballistic curves corrects most of it (0.70 m → 0.12 m median).
+- **The camera path degrades with distance.** With a 1920×1080, 40° close-up camera, the median angle
+  error is 1.1–2.0° up to 1 m from a stain, and 12° at 1.5 m (`bpa_eval.json`, `camera_standoff`). This
+  shapes the close-up design of section 7.4: the dog stands about 0.5 m from floor stains.
+- **These are upper bounds.** Section 7 measures the same analysis on the dog's own close-ups, where
+  it is lower.
+
+![Camera standoff](evaluation/results/camera_standoff.png)
+
+*Figure 5.2: impact-angle error against camera distance.*
+
+---
+
+## 6. Stage R: the dog maps the room and tags its zones
+
+### 6.1 Why a self-built map
+
+In Test 2 the real dog decided "where am I" and "which way" from camera views. Its classifier reached
+0.814 on a held-out lab session. But the camera shows the zone the dog **faces**, not where it **stands**:
+open-area accuracy was 0.24 facing one way and 0.90 facing another (Test 2 report, section 7.6). Test 2's
+zone map fixed this with five operator-labelled recording sessions.
+
+Phase 2 makes the map **without any labels**:
+
+| | Test 2 zone map | Phase 2 Stage R |
+|---|---|---|
+| Who makes the map | You: drive and press zone keys in 5 recording sessions | **The dog: it explores on its own** |
+| What the map knows | Where the dog walked, and the zone labels you keyed in | **The room's walls and furniture (LiDAR occupancy map)**, and camera zone votes at every place, from every direction |
+| Where it can go | Only along walked corridors | Anywhere the LiDAR saw free, with real obstacle clearance |
+| Localisation | From the classifier (needs a walk through 2–3 zones; 0.6 m) | **From the LiDAR geometry** (one look-around) |
+| New room or moved furniture | Record and label again | Run `map_zones.py` again |
+
+### 6.2 Method
+
+- **Zone map** (`mapping/zone_map.py`):
+  - classifier votes per 0.25 m cell, in 8 heading bins averaged over the bins, so staring one way can't
+    outvote a look-around;
+  - 3×3 smoothing, then a flood fill of the free space that never crosses walls;
+  - per zone: area, confidence, and a goal point deep inside the zone and away from obstacles.
+- **Mapper** (`mapping/mapper.py`):
+  1. frontier exploration, with a full-circle look-around at each goal;
+  2. the LiDAR sees a whole room from a few spots, so frontiers run out early. A coverage phase then
+     visits viewpoints about 1 m apart until every reachable area has had a look-around.
+- **Relocalisation** (`mapping/localize.py`): the real dog's odometry restarts at every boot. After one
+  look-around, its LiDAR points are matched to the saved map by FFT correlative scan matching (2° steps,
+  then 0.5°). A low score stops the run instead of driving on a wrong map.
+- **Go to zone** (`scripts/goto_zone.py`): relocalise; plan to the zone's goal point and drive with the
+  safety layer (the map keeps updating from the live LiDAR); look around on arrival as a second opinion.
+
+```bash
+python scripts/map_zones.py --random 1854 --video               # simulation, scored against the true zones
+python scripts/goto_zone.py --map outputs/zone_map/r1854 --list
+python scripts/goto_zone.py --map outputs/zone_map/r1854 --zone victim_area bed_area
 ```
 
-**Spatter generator** (`sim_env/spatter/`)
-- Droplets are launched from an origin by a mechanism: impact, cast-off,
-  projected, drip, or transfer (a smear).
-- Each droplet flies under gravity and quadratic drag until it hits a floor,
-  wall, ceiling or furniture surface.
-- The stain is an ellipse with sin(alpha) = width / length, aligned with the
-  travel direction, with a tail and satellite drops.
-- Every droplet, stain and event parameter is saved as ground truth.
+### 6.3 Results in simulation
 
-**BPA analysis** (`analysis/bpa/`)
-1. Fit an ellipse to each stain's body, excluding the tail, to get the impact
-   angle and the travel direction.
-2. Undo the camera perspective using depth and the robot's pose.
-3. Find the area of convergence on the surface.
-4. Find the area of origin, using straight lines, the tangent method, or
-   gravity-corrected ballistic back-tracing.
-5. Report a 95% uncertainty ellipsoid.
+**The test scene:** house-185 scene r1854, which Test 2's classifier never saw in training. Files are in
+`docs/media/stage_r/`.
 
-**Mechanism classifier** (`analysis/classifier/`)
-- Gradient boosting on 24 interpretable features of a stain group.
-- Mechanisms map to weapon categories through
-  `sim_env/config/weapon_mapping.yaml`, which also notes how reliable each
-  inference is.
-- Explanations always say "consistent with", never certainty.
-
-## Scenarios
+| Mapping run (`sim_r1854_map_report.json`) | Value |
+|---|---|
+| Robot time / path | 323 s, 35.7 m |
+| Look-arounds / camera frames tagged | 13 / 617 |
+| Collisions | 0 |
+| Zone goal points in the right zone | **4/4** zones on the map |
+| Map cells in the right zone | 0.667 overall |
+| ... by zone | victim_area 0.954, desk_entry_area 0.813, bed_area 0.615, lounge_area 0.603, bathroom 0.000 |
 
 | # | File | Event | Weapon category |
 |---|---|---|---|
@@ -257,14 +506,37 @@ Analysis:
 
 | Folder | Contents |
 |---|---|
-| `sim_env/` | runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment package (`scene_packages/`) |
-| `navigation/` | velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer, inspect |
-| `analysis/` | BPA maths and classifier (Stage B, built earlier) |
-| `training/` | COCO dataset builder (A6), mechanism classifier training |
-| `evaluation/` | scoring against ground truth |
-| `tests/` | pytest suite |
-| `scripts/` | `run_sim.sh` and the tools it calls |
-| `docs/` | plan, Stage A checklist, recording format; `media/` has screenshots and videos |
-| `third_party/robot-unitree-go2-mujoco` | the simulator, as a git submodule |
+| `sim_env/` | Runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment package (`scene_packages/`) |
+| `navigation/` | Velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer (`Navigator`), inspect, close-up tour |
+| `mapping/` | Zone map, mapper, relocalisation, scoring, evidence map; `config/house185_zones.yaml` (true zone polygons for scoring) |
+| `perception/` | Zone classifier wrapper, stain detector, `models/*.pkl` (committed) |
+| `analysis/` | BPA maths (`bpa/`), mechanism classifier (`classifier/`), close-up measurement, scene report |
+| `real_robot/` | `RealGo2Session`, `Go2Link`, `SimLink`; the real-dog README and the data-collection plan |
+| `scripts/` | `run_sim.sh` and Stage A tools; `real_check`, `record_frames`, `record_zones`, `import_room_map`, `map_zones`, `goto_zone` (Stage R); `investigate`, `reanalyse` (Stage C) |
+| `training/` | COCO dataset builder, stain detector and mechanism classifier training, new-room zone retraining (`train_room_zones.py`) |
+| `evaluation/` | BPA scoring against ground truth; `results/` (committed figures and JSON) |
+| `tests/` | The pytest suite (99 tests) |
+| `docs/` | Plans, status, Stage A checklist, recording format; `media/` holds the result files and figures quoted here |
+| `report/` | `build_pdf.sh`: `REPORT.md` → `Phase2_Report.pdf` |
+| `third_party/robot-unitree-go2-mujoco` | The simulator, as a git submodule |
 
-Placeholders for Stage B: `perception/`, `gui/`.
+**Not in git** (`.gitignore`): `outputs/` (all run outputs), `datasets/`, `runs/`, `sim_env/build/`
+(cached scenes), `logs/` (real-robot terminal logs), videos and arrays (`*.mp4`, `*.npy`, `*.npz`, except
+the copies in `docs/media/`), and model weights (`*.pt`, `*.pth`, `*.pkl`), **except**
+`perception/models/*.pkl`, which are small and slow to retrain. The lab zone classifier
+(`../Test2/results/real_q1/resnet18/best.pt`, 45 MB) must be copied to the laptop by hand.
+
+---
+
+## 12. References
+
+1. E. Todorov, T. Erez, Y. Tassa, "MuJoCo: A physics engine for model-based control", IROS 2012.
+2. syswonder, *robot-unitree-go2-mujoco* (simulator, Go2 model, houses). <https://github.com/syswonder/robot-unitree-go2-mujoco>
+3. Unitree Robotics, *unitree_sdk2_python*. <https://github.com/unitreerobotics/unitree_sdk2_python>
+4. T. Bevel, R. M. Gardner, *Bloodstain Pattern Analysis with an Introduction to Crime Scene Reconstruction*, 3rd ed., CRC Press, 2008.
+5. L. Breiman, "Random Forests", Machine Learning 45, 2001.
+6. J. H. Friedman, "Greedy function approximation: a gradient boosting machine", Annals of Statistics 29(5), 2001.
+7. F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", JMLR 12, 2011.
+8. K. He, X. Zhang, S. Ren, J. Sun, "Deep Residual Learning for Image Recognition", CVPR 2016.
+9. S. Thrun, W. Burgard, D. Fox, *Probabilistic Robotics*, MIT Press, 2005.
+10. Roboflow, *RF-DETR*. <https://github.com/roboflow/rf-detr>
