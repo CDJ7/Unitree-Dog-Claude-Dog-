@@ -159,9 +159,15 @@ class Open3DViewer:
     def __init__(self, cfg):
         import open3d as o3d
         self.o3d, self.cfg = o3d, cfg
-        self.vis = o3d.visualization.Visualizer()
+        self.vis = o3d.visualization.VisualizerWithKeyCallback()
         if not self.vis.create_window("Go2 LiDAR", width=900, height=700):
             raise RuntimeError("Open3D could not create a window (no display / OpenGL?)")
+        # Open3D's built-in keys clash with the teleop keys (pynput sees them globally anyway): Q closes the
+        # window (and so the app) mid-turn, D writes a depth image, W wireframe, R resets the view. A key with
+        # a registered callback skips the built-in action, so make the driving keys do nothing here. ESC
+        # still closes the window, which quits the app as intended.
+        for k in "WASDQERFGXY":
+            self.vis.register_key_callback(ord(k), lambda _vis: False)
         self.pcd = o3d.geometry.PointCloud()
         self.vis.add_geometry(self.pcd)
         self.vis.add_geometry(o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.5))

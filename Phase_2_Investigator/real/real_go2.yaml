@@ -1,0 +1,27 @@
+# Real Go2 over Wi-Fi (real/go2_session.py, scripts/real_mission.py). UNVERIFIED values are marked: measure
+# them on the dog before trusting positions (a stain 1 m away is placed ~0.15 m wrong per 10 deg of pitch error).
+
+world:
+  body_height_m: 0.31          # body centre above the floor when standing (Test2 notes: floor ~ -0.31 m)
+
+lidar:                          # voxel map -> planar scan for the occupancy grid
+  z_min: -0.20                 # body-frame obstacle band (same as go2_stream proximity_guard)
+  z_max: 0.30
+  bins: 720
+  fill_bins: 9                 # each return also fills +-4 bins (+-2 deg): voxels are sparse at range
+  max_range_m: 6.0
+  max_age_s: 1.0
+
+camera:
+  width: 480                   # frames are resized to this for detection (the stream is 1280x720)
+  height: 270
+  hfov_deg: 100.0              # UNVERIFIED (go2_stream/config/detection.yaml guess): calibrate with a checkerboard
+  # camera in the body frame (x forward, y left, z up), UNVERIFIED: Go2 head camera, roughly
+  translation: [0.28, 0.0, 0.05]
+  pitch_deg: 10.0              # > 0 = tilted down. UNVERIFIED
+  lidar_splat_px: 4            # LiDAR points projected into the image fill this many pixels around them
+
+limits:                        # navigation/velocity.py NAV_LIMITS apply first; these cap them further
+  vx: 0.25
+  vy: 0.12
+  wz: 0.45

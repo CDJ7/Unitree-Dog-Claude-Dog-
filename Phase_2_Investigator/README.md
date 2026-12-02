@@ -449,291 +449,60 @@ python scripts/goto_zone.py --map outputs/zone_map/r1854 --zone victim_area bed_
 | Map cells in the right zone | 0.667 overall |
 | ... by zone | victim_area 0.954, desk_entry_area 0.813, bed_area 0.615, lounge_area 0.603, bathroom 0.000 |
 
-The bathroom was never entered, so it has no camera votes: its doorway is narrower than the 0.32 m
-planning radius, and the map labels it from the neighbouring zone.
+| # | File | Event | Weapon category |
+|---|---|---|---|
+| 1 | `s1_living_room_blunt.yaml` | impact spatter + cast-off from back-swing | blunt |
+| 2 | `s2_kitchen_edged.yaml` | projected (arterial-style) + drip trail | edged |
+| 3 | `s3_hallway_fall.yaml` | low impact against furniture, drip, hand smear | none (fall) |
+| 4 | `s4_bedroom_castoff_edged.yaml` | two overhead cast-off swings + drip | edged |
 
-| Go to zone on that map | Result |
-|---|---|
-| All four mapped zones, simulator frame (`sim_goto_4zones.json`) | **4/4 arrived**, 17.7–27.5 s each, 0 collisions. The camera look-around agreed every time. |
-| Real-robot code path through the simulator, odometry offset by (1.5 m, −2 m, 40°) (`sim_goto_relocalised.json`) | Relocalised from one look-around at (4.88, 1.76), heading −2°, against the true start (4.88, 1.78, 0°); score 0.99. Then **2/2 arrived**. At victim_area the camera said lounge_area (0.44): the facing-versus-standing confusion, which the map overrides. |
+`python -m sim_env.scenarios.random_scenario --seed N` makes more. Each
+scenario includes red distractor objects that are not blood, to test false
+positives.
 
-<p float="left">
-  <img src="docs/media/stage_r/sim_goto_4zones.png" width="49%" alt="go to zone, four zones"/>
-  <img src="docs/media/stage_r/sim_goto_relocalised.png" width="49%" alt="go to zone after relocalisation"/>
-</p>
+## Crime-dog mapping: points of interest and the crime path
 
-*Figure 6.1: go-to-zone on the dog's own map: the four zones in the simulator frame (left), and two zones
-through the real-robot code path after relocalisation (right).*
-
-### 6.4 Discussion: two lessons that changed the method
-
-- **Coverage, not frontiers, fills the zone map.** With frontiers alone, exploration ended after a few
-  goals, and most cells were labelled only by the flood fill. So the coverage phase was added.
-- **Narrow gaps get the dog wedged.** Letting the coverage phase use the 0.24 m "tight" planning radius
-  sent the dog into a gap where it wedged: 4 failed goals in a row, and cell accuracy 0.553
-  (`sim_r1854_tight_radius_report.json`). Coverage keeps the normal radius.
-- **The map beats a single view.** At victim_area the camera voted for the wrong zone; the map, built
-  from votes over many headings and places, put the dog in the right one.
-
----
-
-## 7. Stage C: the crime-scene search
-
-One command runs the whole mission, using only the dog's own detections (ground truth is used only for
-scoring):
+The dog maps an unknown room, avoids objects and floor stains, puts blood-like stains and objects on a map
+of points of interest, and reconstructs the likely crime path (attack spot -> final location) without a body
+or bloodstain-pattern analysis. Stain segmentation (U-Net), YOLO-World and a TD7 local-driving policy run on
+the GPU. The same code runs on the real Go2 over Wi-Fi (`scripts/real_mission.py`, untested on the dog yet).
+Held-out sim test (20 full missions): attack spot within 1 m in 50%, best final location within 1 m in 60%.
+Details, commands, results and limitations: [docs/crime_mapping.md](docs/crime_mapping.md).
 
 ```bash
-python scripts/investigate.py --scenario 1 --video
+python scripts/crime_mission.py --scenario 5        # outputs/mission/s5_simple_room_bat/map.png
 ```
-1. explore and look around (as in Stage R);
-2. detect stains on the 720p camera every second, and put them on the map;
-3. keep off floor evidence;
-4. take close-ups of every confirmed cluster;
-5. measure every stain and write a scene report.
 
-### 7.1 Stain detector (C2)
+## Results so far
 
-`perception/stain_detector.py`, CPU only, with no GPU or deep network.
-- **Why colour alone isn't enough:** the scenes contain red distractors (a towel, mug, cushion, book) in
-  the same red as blood. What separates them is the pattern (many small spots, or one flat mark) and the
-  geometry (lying flat on a surface, rather than standing out from it).
-- **Why 720p:** at the navigation camera's 320×240, most droplets are under a pixel. A colour check there
-  found 23 % of stain pixels, against 99 % of distractor pixels. So the detector works on frames like the
-  Go2's 1280×720, 100° stream.
-- **Pipeline:** red mask → regions (spatter grouped) → features → random forest.
-  - shape and colour: spot count, fill, size, saturation spread;
-  - geometry from depth: physical size, height, surface normal, flatness, the depth step to the
-    surrounding surface. The **image-only** model leaves these out; it is the one for the real dog, whose
-    camera has no depth.
-- **Data:** labels from the simulator's segmentation; split by scene: 18 random scenes train, 4 validate,
-  and the 5 hand-made scenarios test.
+See `evaluation/results/` (graphs + JSON) and the table in
+[docs/plan.md](docs/plan.md#7-bpa-analysis-done-and-first-results).
 
-| Test, 5 hand-made scenarios (`docs/media/stage_c/detector_metrics.json`) | With depth | Image only (real-dog case) |
-|---|---|---|
-| Region precision / recall | 0.919 / 0.973 | 0.920 / 0.923 |
-| Red distractors called a stain (207 regions) | 4.8 % | 5.8 % |
-| Visible stain clusters found per view | 0.783 | 0.754 |
+## Known limitations
 
-![Detector examples](docs/media/stage_c/detector_examples.jpg)
+Simulation:
+- Simulated vs real Go2 (details in [navigation/README.md](navigation/README.md)):
+  - The sim LiDAR is a MID-360 model; the real Go2 has an L1. The MID-360's lowest ray is 7 deg down, so low objects (a lying mannequin) are only seen from more than ~2 m away; they stay in the map.
+  - Odometry is ground truth.
+  - The sim front camera is 320x240 at 5 Hz. Close-ups are rendered at 1920x1080 from the camera position with an emulated body pitch, because the sim gait cannot pitch.
+- The simulator's gait clamps to 0.4 m/s forward, 0.15 m/s sideways and 0.5 rad/s, and turns slowly in tight spaces.
+- The houses have no ceilings, so cast-off lands on walls, floor and furniture, never overhead.
+- The houses' furniture colliders are conservative boxes. Parts of house 186 (behind the bed) are unreachable for the robot, so its scenarios are placed in the reachable part.
+- MuJoCo 3.3.7's batched ray cast (`mj_multiRay`) misses some box geoms:
+  - Depth: up to ~9% of floor pixels near doorways. `SimSession.camera()` re-casts those pixels, so depth is complete.
+  - 3D LiDAR cloud: ~0.5% of rays. Left as is; the 2D scan is unaffected.
+- Rendering speed:
+  - On CPU only (this cloud container), rendering takes ~100-300 ms per image; the GPU should take a few ms.
+  - Physics runs at ~3x real time either way.
+- Droplets pass through mannequins; stains are never drawn on people (non-graphic by design).
 
-*Figure 7.1: test-scene views. Regions judged stain are red, with their probability; rejected ones are
-grey. The red book on the side table is rejected.*
+Analysis:
+- Everything is synthetic. The analysis has so far been tested only with perfect segmentation; real images, SAM and RF-DETR errors come later.
+- The stain spread model is a heuristic. Angles and directions follow exact geometry, but stain sizes do not come from a fluid model.
+- For stains on a single surface, the origin height depends on the assumed impact speeds (stated in the output). The uncertainty ellipsoid includes this effect.
+- The weapon-category weights are teaching priors, not casework statistics.
 
-### 7.2 Evidence map (C3)
-
-`mapping/evidence_map.py`:
-- Each detection becomes a 3-D point with a surface normal.
-- It joins the nearest cluster within 0.35 m on a similar surface.
-- Each cluster has a surface (floor / wall / raised), a zone, and its views and probabilities.
-- A cluster is **confirmed** after 2 frames with a mean probability ≥ 0.5, so one-off false alarms drop
-  out.
-
-### 7.3 Keep-out (C4)
-
-- **Planning:** confirmed floor evidence becomes a keep-out layer in the costmap. It adds a high cost
-  (+60) wherever the body would touch it, so paths go around evidence. A doorway covered by a drip trail
-  stays passable, because it is a cost and not a wall.
-- **Viewpoints:** never placed on evidence.
-- **Metric:** floor stains walked over (the body rectangle over a stain), and how many of those were
-  walked over **after** the dog had found them.
-
-| Scenario 1, the same mission (`s1_report_keepout.json`, `s1_report_no_keepout.json`) | **With keep-out** | Without |
-|---|---|---|
-| Ground-truth clusters found | 5/7 | 5/7 |
-| Red distractors flagged as evidence | 0/3 | 0/3 |
-| Floor stains walked over | **24/84** | 56/84 |
-| ... of those, after the dog had found them | **20** | 52 |
-| Collisions | 0 | 0 |
-
-<p float="left">
-  <img src="docs/media/stage_c/s1_evidence_map.png" width="49%" alt="evidence map with keep-out"/>
-  <img src="docs/media/stage_c/s1_evidence_map_no_keepout.png" width="49%" alt="evidence map without keep-out"/>
-</p>
-
-*Figure 7.2: scenario 1 as the dog mapped it, with keep-out (left) and without (right): zones in colour,
-path in blue, confirmed evidence as red dots (f = floor, w = wall), keep-out in pink, ground-truth clusters
-as grey circles. Video: [`s1_investigation.mp4`](docs/media/stage_c/s1_investigation.mp4).*
-
-- **Missed clusters:** both are on furniture. One is 9 stains near the west wall at 1.2 m; the other is
-  3 stains at 2.7 m, above the camera's view.
-- **Keep-out cuts the floor stains walked over by more than half, but not to zero.** It is a cost, not a
-  wall, so a trail through the only doorway can still be crossed, and it only protects stains already
-  found.
-
-### 7.4 Close-ups and stain analysis (C5)
-
-After the search, `investigate.py` continues on its own:
-1. **Close-up tour** (`navigation/closeups.py`): aim points across every confirmed cluster. The dog
-   stands about 0.5 m from floor stains, and 0.5–1.3 m from walls when furniture or a body is in the way.
-   It takes 1920×1080, 40° close-ups. (In simulation this is an emulated evidence camera; the real Go2
-   camera is coarser, see section 8.)
-2. **Measurement** (`analysis/closeup.py`): every red blob goes through the section-5 measurement
-   (surface plane from depth, perspective undone, ellipse, angle, direction). Duplicates across frames
-   are merged.
-3. **Scene report** (`analysis/scene_report.py`): stain groups (0.3 m), the mechanism classifier, the
-   weapon categories the pattern is "consistent with" (never an identification), a gravity-corrected area
-   of origin for impact and projected groups, and a per-zone `scene_report.md`.
-
-**A mechanism classifier for close-ups** (`training/train_mechanism_simclose.py`):
-- **The problem:** on the dog's own close-ups, the section-5 classifier called scenario 1's impact
-  "projected". A controlled test traced it to **coverage**: even ideal measurements of only the stains the
-  close-ups covered were classified "projected", because close-ups miss the small round stains at a
-  pattern's edges.
-- **Tried and dropped:** retraining on degraded synthetic measurements was worse.
-- **What worked:** training on stain groups measured from **simulated close-ups**, taken the way the
-  mission takes them, from 58 random scenes in all three houses (367 groups), together with the ideal
-  synthetic groups. The model was chosen on validation; the 5 hand-made scenarios (30 groups) were never
-  used in training.
-
-| Classifier (`docs/media/stage_c/mechanism_simclose.json`) | Validation (89 groups) | **Test (30 groups)** |
-|---|---|---|
-| Phase 2 original (ideal synthetic) | 0.809 | 0.700 |
-| Simulator close-ups only | 0.888 | 0.867 |
-| **Close-ups + ideal synthetic** (`perception/models/mechanism_gb_simclose.pkl`) | 0.933 | **0.967** |
-
-![Inspection close-ups](docs/media/stage_c/s1_closeups.jpg)
-
-*Figure 7.3: close-ups of four detected clusters in scenario 1. The west-wall impact spatter is clearly
-resolved; floor stains on wood are much harder.*
-
-### 7.5 The full mission on all five scenarios
-
-Search with keep-out, close-ups, and analysis with the close-up classifier. Files:
-`docs/media/stage_c/s*_report*.json` and `missions_simclose.json`.
-
-| Scenario | Clusters found | Stains in found clusters | Distractors flagged | Floor stains walked over (after found) | Collisions | Close-ups | Stains measured | Angle error (median) | Mechanism | Origin error |
-|---|---|---|---|---|---|---|---|---|---|---|
-| S1 living room, blunt | 5/7 | 0.98 | 0/3 | 24/84 (20) | 0 | 8 | 191 | 6.2° | **2/2** | 0.42 m |
-| S2 living room, projected | 3/4 | 0.98 | 0/3 | 0/34 | 0 | 1 | 120 | 6.1° | **1/1** | 0.62 m |
-| S3 bedroom, fall | 4/6 | 0.94 | 0/3 | 16/140 (0) | 0 | 3 | 43 | 6.6° | **1/1** | 0.68 m |
-| S4 bedroom, cast-off | 1/19 | 0.57 | 0/3 | 0/17 | 0 | 0 | – | – | – | – |
-| S5 simple room, bat | 4/6 | 0.98 | 0/3 | 1/44 (1) | 0 | 3 | 190 | 5.9° | **1/1** | 0.40 m |
-| S4 with an emulated 1.0 m mast camera | 4/19 | 0.65 | 0/3 | 0/17 | 0 | 1 | 19 | 4.9° | 0/1 | 2.0 m |
-
-- **The same measurements with the original classifier** get 2/4 mechanisms right in S1–S3
-  (`missions_ideal.json`); the close-up classifier gets 4/4.
-- **S1's scene report** (`docs/media/stage_c/s1_scene_report.md`) reads: "impact spatter … consistent
-  with a blunt swung object (e.g. bat, pipe, hammer)", with an area of origin about 1.2 m above the floor.
-  The truth: a pipe, origin at 1.55 m.
-- **S4 is a hardware limit:** 15 of its 19 clusters are cast-off on top of the bed (about 0.6 m), above
-  the dog's camera (0.41 m), so no distance or angle can see them. The one cluster found (the wall impact)
-  had no reachable standing spot for close-ups. An emulated 1 m mast raises cluster recall from 1/19 to
-  4/19, but its one analysed group is wrong (impact; truth cast-off): the bed top would also need
-  close-ups from above.
-
-### 7.6 Failures found and fixed on the way
-
-| Problem | Cause | Fix |
-|---|---|---|
-| Wedged in the S1 bathroom doorway for the rest of a run | LiDAR points inside the 3 cm safety margin made every escape move count as a hit | Straight and sideways moves count only the points they bring closer; turns keep the strict rule (the legs stick out past the body box, and the relaxed rule let a leg scrape a wall) |
-| Wedged in an S5 corner at 84 s | The escape planner chose moves the safety filter then zeroed, or slowed to 8 mm/s | Keep the best move unless the filter would leave it unable to move the robot; try such moves when backing off has no room (`Navigator.escape`) |
-| A side-step during look-arounds | It ignored keep-out: S1 walked over 47 instead of 24 floor stains | Reverted |
-| Training stuck for over an hour | A mask seen almost edge-on projected pixels out to near infinity, so the ellipse fit looped over billions of slices | Implausible extents (over 3 m, or 20,000 slices) are rejected; real smears still pass |
-| Trained models missing from git | Phase 2's `.gitignore` excluded every `*.pkl` | `perception/models/*.pkl` are committed |
-
-**What the two training fixes have in common:** the stain detector at 320×240 and the mechanism
-classifier on ideal data both failed until they were trained on data taken *the way the robot takes it*.
-The fix was the training data, not a bigger model. The real-dog data plan (section 8) follows the same
-rule.
-
----
-
-## 8. The real dog: what is ready, and the data plan
-
-**Built and tested against the simulator through `SimLink`** (the dog has not run them yet):
-
-| Command | What it does | Dog moves? |
-|---|---|---|
-| `python scripts/real_check.py` | Sensor check: pose, LiDAR, floor height, camera, classifier, map snapshot | **No** |
-| `python scripts/record_frames.py --set train` | Full-resolution camera frames + pose + LiDAR map while **you** drive with the remote (data collection) | **No** (no SportClient) |
-| `python scripts/import_room_map.py` | Room 101: the APEx LiDAR map + drawn zones become a zone map; `goto_zone.py --map outputs/zone_map/room101` then relocalises from a start spot and drives to the zones, with no mapping run and no classifier | No |
-| `python scripts/record_zones.py` + `python training/train_room_zones.py` | Teach the zone classifier a new room: label areas with terminal keys while you drive, then retrain with Test 2's recipe; the model is installed for mapping | **No** |
-| `python scripts/map_zones.py --backend real` | Explore the lab autonomously, look around at each stop, build the zone map | **Yes** |
-| `python scripts/goto_zone.py --map <dir> --backend real --zone lab_2` | Relocalise on the map, then walk to the zone | **Yes** |
-
-Add `--link sim` to any of them to rehearse against the simulator presented as the dog.
-
-**How the real dog is connected** (`real_robot/session.py`):
-- **LiDAR:** the L1's deskewed cloud (`rt/utlidar/cloud_deskewed`, in the odometry frame with the body
-  removed) becomes a planar scan plus obstacle points. The raw `rt/utlidar/cloud` is in the upside-down
-  sensor frame, where the floor looks like an obstacle (a Test 2 lab lesson). Directions with no return
-  are "no information", not "free", so a sparse cloud can't carve free space through walls.
-- **Pose:** odometry; relocalisation (section 6.2) handles the restart at every boot.
-- **Motion:** through Test 1's teleop autonomy hook: speed caps (0.3 m/s), a 0.3 s dead-man, StopMove on
-  every exit, and manual input wins. The safety layer stops at 0.40 m from the nose and slows from
-  0.90 m (larger than in simulation).
-- **Stopping:** any key in the terminal, the Unitree remote, or a Test 1 teleop key. The map built so far
-  is saved.
-
-**Working with the real dog:**
-- **Lab days:** [`LAB_PLAN.md`](LAB_PLAN.md). Part 1 (mapping and go-to-zone) needs no stain prints.
-  There is a clear red line before anything gets printed.
-- **All real data:** [`real_robot/DATA_COLLECTION.md`](real_robot/DATA_COLLECTION.md). It covers:
-  - five datasets (D1–D5): the lab map; camera calibration; detector photos; search runs on a held-out
-    day; close-ups for analysis;
-  - a session programme, split by day;
-  - tape-measured ground truth;
-  - Roboflow labelling, with a COCO export for RF-DETR-Seg on the laptop GPU.
-
----
-
-## 9. Limitations and future work
-
-**Simulation:**
-- **LiDAR:** the simulated LiDAR is a MID-360 model; the real Go2 has an L1. The MID-360's lowest ray is
-  7° down, so low objects (a lying mannequin) are only seen from more than about 2 m away; they stay in
-  the map.
-- **Odometry:** ground truth in simulation. Real odometry drifts; long runs will need continuous
-  scan-matching correction (plan step R7).
-- **Gait:** clamps to 0.4 m/s forward, 0.15 m/s sideways and 0.5 rad/s, turns slowly in tight spaces, and
-  cannot pitch the body, so close-ups use an emulated pitch.
-- **Scenes:** the houses have no ceilings (cast-off lands on walls, floor and furniture, never overhead).
-  Furniture colliders are conservative boxes; parts of house 186 (behind the bed) are unreachable, so its
-  scenarios are placed in the reachable part.
-- **MuJoCo ray casts:** 3.3.7's batched ray cast misses some box geoms: up to about 9 % of floor depth
-  pixels near doorways (re-cast, so depth is complete) and about 0.5 % of 3-D LiDAR rays (left as is).
-- **Rendering:** about 100–300 ms per image on CPU only, a few ms on a GPU. Physics runs at about 3×
-  real time.
-- **Stains:** droplets pass through mannequins, so stains are never drawn on people (non-graphic by
-  design). Stains are geometry with ideal colour; real stains vary in colour, dry, and soak into fabric.
-
-**Analysis:**
-- **The stain spread model is a heuristic.** Angles and directions follow exact geometry, but stain
-  sizes don't come from a fluid model.
-- **Origin height on one surface** depends on the assumed impact speeds (stated in the output); the
-  uncertainty ellipsoid includes this.
-- **Weapon-category weights** are teaching priors, not casework statistics.
-
-**On the real dog (next):**
-1. **Stage R runs:** `real_check.py`, `map_zones.py --backend real`, `goto_zone.py`; tune the floor
-   height, scan band and speeds; measure zone-map accuracy and arrivals (LAB_PLAN Part 1).
-2. **Stain detection:** fine-tune RF-DETR-Seg on the simulator COCO set plus the Go2's photos of printed
-   patterns (data plan D3) on the laptop GPU, and compare it with the random forest's image-only model.
-   Region positions come from the floor plane (camera height and pitch, data plan D2) and the LiDAR,
-   because the Go2's camera has no depth.
-3. **Analysis with the Go2's own camera:** it resolves about 2 mm per pixel at 1 m, against droplets of
-   1–5 mm. The data plan (D5) measures what is still possible at true scale, and tests the measurement
-   chain on clearly labelled enlarged prints. A higher-resolution camera or a mast would be the next step
-   if needed.
-4. **Raised surfaces:** a higher camera finds more, but furniture tops need close-ups taken from above.
-5. **Reenactment and GUI (C6):** event playback from the analysed event, and a browser page served from
-   the laptop.
-
----
-
-## 10. How Phase 2 builds on Test 1 and Test 2
-
-| From | What Phase 2 reuses | How |
-|---|---|---|
-| **Test 1** (`../go2_stream/`) | Ethernet/DDS setup, camera and LiDAR readers, teleop with speed caps, dead-man and StopMove, `preflight.py`, `setup_network.sh` | Imported unchanged by `real_robot/session.py` (`Go2Link`) |
-| **Test 2** (`../Test2/`) | The ResNet18 zone classifiers: simulation (`results/q1/resnet18/best.pt`) and lab (`results/real_q1/resnet18/best.pt`) | Loaded by `perception/zone_classifier.py` |
-| **Test 2** | The lab lessons: the deskewed LiDAR topic, the floor height (~0.31 m), facing-versus-standing camera errors, larger stop distances, holding out whole sessions | Built into Stage R's design and the data plan |
-
-Test 2 is submitted and frozen: Phase 2 reads and imports from it, and never changes it.
-
----
-
-## 11. Repository layout and what is not in git
+## Folder layout
 
 | Folder | Contents |
 |---|---|

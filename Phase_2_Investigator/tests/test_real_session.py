@@ -1,84 +1,104 @@
-"""Real-Go2 session pieces that need no robot: planar scan from the deskewed cloud, frames, stopping."""
+"""RealGo2Session (real dog behind the sim interface) against a fake link and a fake LiDAR map: no robot needed."""
+import math
+import sys
 import threading
+import time
+from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
-from real_robot.session import OperatorStop, RealGo2Session, cloud_to_scan
+ROOT = Path(__file__).resolve().parents[1]
+
+from real.go2_session import RealGo2Session  # noqa: E402
+
+CFG = yaml.safe_load(open(ROOT / "real/real_go2.yaml"))
+GUARD = yaml.safe_load(open(ROOT.parent / "go2_stream/config.yaml"))["proximity_guard"]
 
 
-def test_cloud_to_scan_takes_the_band_and_the_nearest_point():
-    pts = np.array([[2.0, 0.0, 0.3],     # ahead, in the band
-                    [1.5, 0.0, 0.02],    # floor: ignored
-                    [3.0, 0.0, 0.3],     # behind the first: not the nearest
-                    [0.0, 1.0, 1.5],     # above the band: ignored
-                    [0.0, -1.0, 0.3]])   # right side
-    r, amin, ainc = cloud_to_scan(pts, (0.0, 0.0), 0.0, n=360, gap=0)
-    ang = amin + ainc * np.arange(360)
-    assert abs(r[np.argmin(np.abs(ang))] - 2.0) < 1e-6
-    assert abs(r[np.argmin(np.abs(ang + np.pi / 2))] - 1.0) < 1e-6
-    assert np.isnan(r[np.argmin(np.abs(ang - np.pi / 2))])               # no point there: no information
-    r2, _, _ = cloud_to_scan(pts, (0.0, 0.0), np.pi / 2, n=360, gap=0)      # robot facing +y: the wall at -y is behind
-    assert abs(r2[np.argmin(np.abs(np.abs(ang) - np.pi))] - 1.0) < 1e-6
+class FakeSport:
+    def __init__(self):
+        self.calls = []
+
+    def Move(self, vx, vy, wz):
+        self.calls.append(("Move", vx, vy, wz))
+
+    def StopMove(self):
+        self.calls.append(("StopMove",))
 
 
 class FakeLink:
-    """A dog standing at odom (1, 2) facing 90 deg, in a 4 x 4 m box, floor at odom z = -0.3."""
-    name = "fake"
-
     def __init__(self):
-        self.t, self.manual, self.moves = 0.0, threading.Event(), []
-        side = np.linspace(-2, 2, 81)
-        walls = [np.column_stack([side, np.full(81, v)]) for v in (-2, 2)]
-        walls += [np.column_stack([np.full(81, v), side]) for v in (-2, 2)]
-        w = np.vstack(walls) + [1.0, 2.0]
-        self.pts = np.column_stack([w, np.full(len(w), 0.0)])          # 0.3 m above the floor
-        floor = np.column_stack([np.random.default_rng(0).uniform(-1, 3, (200, 2)), np.full(200, -0.3)])
-        self.pts = np.vstack([self.pts, floor])
+        self.sport_client = FakeSport()
 
-    def now(self): return self.t
-    def pose(self): return (1.0, 2.0, 0.01, np.pi / 2, self.t)
-    def cloud(self): return self.pts.copy(), self.t
-    def frame(self): return np.zeros((720, 1280, 3), np.uint8), self.t
-    def move(self, vx, vy, wz): self.moves.append((vx, vy, wz))
-    def halt(self): self.moves.append((0, 0, 0))
-    def advance(self, dt): self.t += dt
-    def takeover(self): return self.manual.is_set()
-    def close(self): pass
+    def frame(self):
+        return np.full((720, 1280, 3), 200, np.uint8), 1
 
 
-def test_session_frames_floor_and_map_transform():
-    s = RealGo2Session(FakeLink(), keys=False)
-    st = s.state()
-    assert abs(st.position[2] - 0.31) < 1e-6                        # body 0.31 m above the floor
+class FakeWifiLidar:
+    """Same attributes main_wifi.WifiLidar exposes: _lock, _pose, _pose_t, body_points()."""
+
+    def __init__(self, pose=(1.0, 2.0, 0.3, 0.0), body_pts=None):
+        self._lock = threading.Lock()
+        self._pose, self._pose_t = pose, time.monotonic()
+        self.pts = np.zeros((0, 3)) if body_pts is None else np.asarray(body_pts, float)
+
+    def body_points(self, max_age_s):
+        return self.pts, 1, self._pose_t
+
+
+def wall_ahead(x, n=30):
+    return np.column_stack((np.full(n, x), np.linspace(-0.4, 0.4, n), np.zeros(n)))
+
+
+def session(pts=None, pose=(1.0, 2.0, 0.3, 0.0)):
+    return RealGo2Session(FakeLink(), FakeWifiLidar(pose, pts), CFG, GUARD)
+
+
+def test_floor_depth_matches_camera_height_and_pitch():
+    s = session()
+    f = s.camera()
+    c = CFG["camera"]
+    h_cam = CFG["world"]["body_height_m"] + c["translation"][2]
+    expect = h_cam / math.sin(math.radians(c["pitch_deg"]))          # centre ray hits the floor here
+    v, u = c["height"] // 2, c["width"] // 2
+    assert f.depth_m[v, u] == pytest.approx(expect, rel=0.02)
+    p = f.backproject(u, v)
+    assert p[2] == pytest.approx(0.0, abs=0.01)                      # on the floor
+    assert p[0] > 1.0 and abs(p[1] - 2.0) < 0.05                     # ahead of the dog at (1, 2) facing +x
+    assert np.isinf(f.depth_m[0, u])                                  # top row looks above the horizon
+
+
+def test_lidar_points_become_a_planar_scan_and_depth():
+    s = session(wall_ahead(1.5))
     scan = s.lidar()
+    fwd = scan.ranges[np.argmin(np.abs(scan.angles))]
+    assert fwd == pytest.approx(1.5, abs=0.05)
     pw = scan.points_world()
-    assert pw[:, 2].min() >= 0.12                                    # floor points removed
-    assert np.isfinite(scan.ranges).mean() > 0.9                     # walls all round
-    ahead = scan.ranges[np.argmin(np.abs(scan.angles))]
-    assert abs(ahead - 2.0) < 0.06                                   # facing +y, wall 2 m away
-    s.set_map_transform(10.0, 0.0, np.pi)                            # map = rotate 180 deg, then +10 m in x
-    st = s.state()
-    assert np.allclose(st.position[:2], [9.0, -2.0]) and abs(abs(st.yaw) - np.pi / 2) < 1e-6
-    T = s.camera_pose()
-    assert np.allclose(T[:3, 2], [0, -1, 0], atol=1e-6)              # camera looks along the map's -y now
-    assert s.camera().rgb.shape == (720, 1280, 3) and len(s.depth_points()) == 0
+    assert np.allclose(pw[:, 0], 2.5, atol=1e-6)                      # world x = dog x + 1.5
+    assert np.allclose(pw[:, 2], CFG["world"]["body_height_m"], atol=1e-6)
+    f = s.camera()                                                    # the wall shows up in the depth image
+    assert np.isfinite(f.depth_m).sum() > 0
 
 
-def test_takeover_stops_the_run():
-    link = FakeLink()
-    s = RealGo2Session(link, keys=False)
+def test_guard_blocks_driving_into_a_wall_but_not_backing_off():
+    s = session(wall_ahead(GUARD["body_front_m"] + 0.08))
     s.cmd_vel(0.2, 0, 0)
-    s.step(0.1)
-    link.manual.set()
-    with pytest.raises(OperatorStop):
-        s.step(0.1)
-    assert link.moves[-1] == (0, 0, 0)
+    assert s.blocked == ["forward"] and s.link.sport_client.calls[-1] == ("StopMove",)
+    s.cmd_vel(-0.1, 0, 0)
+    assert s.link.sport_client.calls[-1][0] == "Move" and s.link.sport_client.calls[-1][1] < 0
 
 
-def test_real_dog_uses_larger_safety_margins():
-    from navigation.local import SafetyConfig
-    s = RealGo2Session(FakeLink(), keys=False)
-    sim_cfg = SafetyConfig()
-    assert s.safety_config.stop_dist >= 0.40 > sim_cfg.stop_dist
-    assert s.safety_config.slow_dist > sim_cfg.slow_dist
+def test_no_lidar_means_no_motion():
+    s = session()
+    s.wl.body_points = lambda max_age_s: None
+    s.cmd_vel(0.2, 0, 0.3)
+    assert s.link.sport_client.calls[-1] == ("StopMove",)
+
+
+def test_speed_capped_by_real_limits():
+    s = session(np.zeros((0, 3)))
+    s.cmd_vel(5.0, 5.0, 5.0)
+    _, vx, vy, wz = s.link.sport_client.calls[-1]
+    assert (vx, vy, wz) == (CFG["limits"]["vx"], CFG["limits"]["vy"], CFG["limits"]["wz"])
