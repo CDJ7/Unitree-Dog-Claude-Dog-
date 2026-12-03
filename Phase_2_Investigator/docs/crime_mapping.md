@@ -205,3 +205,9 @@ loop (`navigation/mission_policy.py`, default in `scripts/real_mission.py`; `--p
 * **Less dead time**: 0.40 m/s forward, 0.18 side, 0.70 rad/s (was 0.25 / 0.12 / 0.45; the guard's stopping
   distance grows with speed), stuck after 5 s (was 8), back off 0.6 m (was 1.0), walking backwards / sideways out
   of tight spots (`PurePursuit.command_omni`).
+
+Distillation notes (2026-12-03): on the teacher's labels a random choice gives up 7.7 points per decision against
+the best option, the student 6.0. The teacher's 2-rollout values are noisy, so the student mostly learns to avoid
+bad options. Things that did not help: the CEM-tuned heuristic inside the teacher (v2: 17.8 / 18.0 / 16.6 against
+20.2), softer or sharper targets (tau 1 / 4), larger networks (3 x 128 overfits: 6.6-7.0). The 2 x 64 student
+(`weights/mission_policy.pt`) stays the default.

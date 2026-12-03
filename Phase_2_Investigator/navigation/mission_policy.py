@@ -214,7 +214,7 @@ class LearnedPolicy:
     def __init__(self, path, device="cpu"):
         import torch
         ck = torch.load(path, map_location=device, weights_only=False)
-        self.net = make_net(ck.get("hidden", 64))
+        self.net = make_net(ck.get("hidden", 64), ck.get("depth", 2))
         self.net.load_state_dict(ck["state_dict"])
         self.net.eval()
         self.torch = torch
@@ -232,10 +232,13 @@ def stack_inputs(opts, g):
     return np.stack([np.concatenate([o.feats, g]) for o in opts]).astype(np.float32)
 
 
-def make_net(hidden=64):
+def make_net(hidden=64, depth=2):
     import torch.nn as nn
-    return nn.Sequential(nn.Linear(N_OPT_FEATS + N_GLOBAL_FEATS, hidden), nn.ReLU(),
-                         nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, 1))
+    layers, n = [], N_OPT_FEATS + N_GLOBAL_FEATS
+    for _ in range(depth):
+        layers += [nn.Linear(n, hidden), nn.ReLU()]
+        n = hidden
+    return nn.Sequential(*layers, nn.Linear(n, 1))
 
 
 def load_policy(spec, device="cpu"):
