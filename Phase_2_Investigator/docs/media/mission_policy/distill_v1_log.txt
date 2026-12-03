@@ -1,0 +1,26 @@
+iteration 0: 2921 labelled decisions (5604 s); training
+/home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/navigation/rl/distill_mission.py:113: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot += float(loss)
+  epoch 0: loss 2.090, picks the teacher's best option 22%
+  epoch 20: loss 2.069, picks the teacher's best option 24%
+  epoch 40: loss 2.064, picks the teacher's best option 25%
+  epoch 59: loss 2.062, picks the teacher's best option 25%
+  student after iteration 0: {'score': 19.168, 'confirmed': 3.0, 'marks': 4.94, 'false_confirmed': 0.6, 'map_frac': 0.984, 'minutes': 2.893, 'tape_confirmed_frac': 0.607}
+iteration 1: 6536 labelled decisions (3088 s); training
+  epoch 0: loss 2.083, picks the teacher's best option 17%
+  epoch 20: loss 2.072, picks the teacher's best option 20%
+  epoch 40: loss 2.071, picks the teacher's best option 21%
+  epoch 59: loss 2.069, picks the teacher's best option 22%
+  student after iteration 1: {'score': 19.664, 'confirmed': 2.83, 'marks': 4.94, 'false_confirmed': 0.47, 'map_frac': 0.984, 'minutes': 2.321, 'tape_confirmed_frac': 0.573}
+iteration 2: 9239 labelled decisions (2700 s); training
+  epoch 0: loss 2.094, picks the teacher's best option 15%
+  epoch 20: loss 2.085, picks the teacher's best option 18%
+  epoch 40: loss 2.084, picks the teacher's best option 21%
+  epoch 59: loss 2.083, picks the teacher's best option 20%
+  student after iteration 2: {'score': 17.736, 'confirmed': 2.67, 'marks': 4.94, 'false_confirmed': 0.55, 'map_frac': 0.983, 'minutes': 2.157, 'tape_confirmed_frac': 0.54}
+held-out phased    : {'score': 17.294, 'confirmed': 2.9, 'marks': 4.87, 'false_confirmed': 0.525, 'map_frac': 0.988, 'minutes': 3.661, 'tape_confirmed_frac': 0.595}
+held-out heuristic : {'score': 16.987, 'confirmed': 2.655, 'marks': 4.87, 'false_confirmed': 0.465, 'map_frac': 0.988, 'minutes': 2.831, 'tape_confirmed_frac': 0.545}
+held-out student   : {'score': 20.242, 'confirmed': 2.85, 'marks': 4.87, 'false_confirmed': 0.46, 'map_frac': 0.985, 'minutes': 2.178, 'tape_confirmed_frac': 0.585}
+held-out teacher   : {'score': 27.696, 'confirmed': 3.6, 'marks': 4.883, 'false_confirmed': 0.35, 'map_frac': 0.98, 'minutes': 2.6, 'tape_confirmed_frac': 0.737}
+wrote weights/mission_policy.pt

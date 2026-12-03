@@ -1,0 +1,3 @@
+landmark,description,x_m,y_m
+O,origin corner (describe),0.00,0.00
+X3,tape on the x-axis wall 3 m from O,3.00,0.00

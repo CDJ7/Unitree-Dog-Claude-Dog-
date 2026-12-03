@@ -118,9 +118,23 @@ class SafetyLayer:
         near = p[np.linalg.norm(p, axis=1) < reach]
         if not len(near):
             return False
+
+        def clearance(q):                       # per point: distance to the real body rectangle (0 inside it)
+            dx = np.maximum(np.abs(q[:, 0]) - cfg.half_length, 0)
+            dy = np.maximum(np.abs(q[:, 1]) - cfg.half_width, 0)
+            return np.hypot(dx, dy)
+        c0 = clearance(near)
+        # Straight and sideways moves: a point counts only if the move puts it inside the margin-inflated
+        # footprint AND brings it closer to the body. Points already within the margin (a door frame grazing the
+        # rear) then no longer block moves that carry the body away from them; before, every move "hit" and
+        # the robot stayed wedged in the S1 bathroom doorway (18 Nov 2026).
+        # Moves that turn keep the strict rule (any point inside the inflated footprint): the legs stick out
+        # past the body rectangle, and the relaxed rule let a rear leg scrape a wall while turning in a corner.
+        strict = abs(wz) > 1e-6
         for frac in (0.25, 0.5, 0.75, 1.0):
             q = self._moved(near, vx, vy, wz, horizon * frac)
-            if np.any((np.abs(q[:, 0]) < hl) & (np.abs(q[:, 1]) < hw)):
+            inside = (np.abs(q[:, 0]) < hl) & (np.abs(q[:, 1]) < hw)
+            if np.any(inside if strict else inside & (clearance(q) < c0 - 1e-3)):
                 return True
         return False
 
@@ -144,16 +158,30 @@ class SafetyLayer:
         cands = [(0.0, 0.0, 0.4 * s), (-0.12, 0.0, 0.4 * s), (0.12, 0.0, 0.4 * s), (-0.12, 0.0, -0.4 * s),
                  (0.12, 0.0, -0.4 * s), (-0.15, 0.0, 0.0), (0.15, 0.0, 0.0), (0.0, 0.12, 0.0), (0.0, -0.12, 0.0),
                  (0.0, 0.12, 0.3 * s), (0.0, -0.12, 0.3 * s)]
-        best = None
+        # Only moves that filter() lets through essentially unchanged: the escape move is executed through it,
+        # and a candidate it zeroes or slows to a crawl is no escape. (S5, 19-24 Nov 2026: first a forward arc
+        # with the nose inside stop_dist, then one the slow-down scaled to 8 mm/s, which turned the arc into a
+        # blocked turn on the spot; the robot stayed wedged.)
+        saved = (dict(self.last), self.turn_blocked)
+
+        def passes_filter(vx, vy, wz):
+            out = self.filter(state, vx, vy, wz, map_points=map_points)
+            # what is left must still move the robot (the filter may strip part of a move: fine)
+            return max(abs(out[0]), abs(out[1])) >= 0.06 or abs(out[2]) >= 0.2
+
+        ranked = []
         for vx, vy, wz in cands:
             if self.motion_hits(near, vx, wz, horizon, vy=vy):
                 continue
             if allowed is not None and not allowed(vx, vy, wz):
                 continue
             score = self._footprint_clearance(self._moved(near, vx, vy, wz, horizon)) + 0.05 * (wz * s > 0)
-            if best is None or score > best[0]:
-                best = (score, (vx, vy, wz))
-        return None if best is None else best[1]
+            ranked.append((score, (vx, vy, wz)))
+        ranked.sort(key=lambda r: -r[0])
+        # the best-scoring move, unless the filter would zero it or slow it to a crawl: then the best one it passes
+        choice = next((m for _, m in ranked if passes_filter(*m)), None)
+        self.last, self.turn_blocked = saved
+        return choice
 
 
 def densify(path, step=0.05):

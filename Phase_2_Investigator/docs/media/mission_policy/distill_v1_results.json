@@ -1,0 +1,78 @@
+{
+ "iterations": [
+  {
+   "decisions": 2921,
+   "student": {
+    "score": 19.168,
+    "confirmed": 3.0,
+    "marks": 4.94,
+    "false_confirmed": 0.6,
+    "map_frac": 0.984,
+    "minutes": 2.893,
+    "tape_confirmed_frac": 0.607
+   }
+  },
+  {
+   "decisions": 6536,
+   "student": {
+    "score": 19.664,
+    "confirmed": 2.83,
+    "marks": 4.94,
+    "false_confirmed": 0.47,
+    "map_frac": 0.984,
+    "minutes": 2.321,
+    "tape_confirmed_frac": 0.573
+   }
+  },
+  {
+   "decisions": 9239,
+   "student": {
+    "score": 17.736,
+    "confirmed": 2.67,
+    "marks": 4.94,
+    "false_confirmed": 0.55,
+    "map_frac": 0.983,
+    "minutes": 2.157,
+    "tape_confirmed_frac": 0.54
+   }
+  }
+ ],
+ "held_out": {
+  "phased": {
+   "score": 17.294,
+   "confirmed": 2.9,
+   "marks": 4.87,
+   "false_confirmed": 0.525,
+   "map_frac": 0.988,
+   "minutes": 3.661,
+   "tape_confirmed_frac": 0.595
+  },
+  "heuristic": {
+   "score": 16.987,
+   "confirmed": 2.655,
+   "marks": 4.87,
+   "false_confirmed": 0.465,
+   "map_frac": 0.988,
+   "minutes": 2.831,
+   "tape_confirmed_frac": 0.545
+  },
+  "student": {
+   "score": 20.242,
+   "confirmed": 2.85,
+   "marks": 4.87,
+   "false_confirmed": 0.46,
+   "map_frac": 0.985,
+   "minutes": 2.178,
+   "tape_confirmed_frac": 0.585
+  },
+  "teacher (first 60)": {
+   "score": 27.696,
+   "confirmed": 3.6,
+   "marks": 4.883,
+   "false_confirmed": 0.35,
+   "map_frac": 0.98,
+   "minutes": 2.6,
+   "tape_confirmed_frac": 0.737
+  }
+ }
+}

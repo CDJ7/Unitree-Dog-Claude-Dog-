@@ -1,0 +1,42 @@
+# Zone classifier for the NEW room (Dec 2026). Same recipe as Test 2's lab model
+# (Test2/real_go2/real_config.yaml), trained by Test 2's own code (imported, never edited).
+#
+# >>> EDIT `classes` BEFORE THE FIRST RECORDING <<<
+# One name per area the room's dividing structures make, in the order of the keys 1, 2, 3, ...
+# Short, lowercase, no spaces (they become the zone names on the dog's map and in goto_zone.py).
+# Keep the order fixed once recording has started: the recordings store the key number (zone_id).
+#   1 area_1   e.g. the entrance side
+#   2 area_2
+#   3 area_3
+#   4 area_4
+classes: [zone_1, zone_2, zone_3, zone_4]   # Room 101: yellow, blue, red, cyan (real_robot/room101/zones.yaml)
+
+seed: 6010
+data_dir: ../Phase_2_Investigator/datasets/room_zones   # record_zones.py writes run_000, run_001, ... here (git-ignored)
+results_dir: ../Phase_2_Investigator/outputs/room_zones
+image_hw: [168, 224]                   # network input, as Test 2
+crop: center43                         # 16:9 Go2 frame -> centred 4:3 window -> 320 x 240 (as Test 2 saved it)
+record_hz: 5                           # saved frames per second while a zone key is active
+
+split:
+  mode: by_order                       # whole sessions: last run -> test, second-to-last -> val, the rest -> train
+                                       # (at least 3 runs; 5 is better, as in Test 2)
+
+train:                                 # Test 2's lab recipe
+  epochs: 8
+  batch_size: 32
+  lr_head: 1.0e-3
+  lr_backbone: 2.0e-4
+  weight_decay: 1.0e-4
+  label_smoothing: 0.05
+  class_weighted_loss: true
+  num_workers: 0
+  epoch_fraction: 1.0
+
+augment:                               # no horizontal flip: a mirrored room is a different room
+  crop_scale: [0.8, 1.0]
+  rotation_deg: 5
+  brightness: 0.3
+  contrast: 0.3
+  saturation: 0.3
+  hue: 0.03

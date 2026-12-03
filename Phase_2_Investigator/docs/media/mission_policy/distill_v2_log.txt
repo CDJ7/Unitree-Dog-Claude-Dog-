@@ -1,0 +1,23 @@
+iteration 0: 3126 labelled decisions (3000 s); training
+/home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/navigation/rl/distill_mission.py:117: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot += float(loss)
+  epoch 0: loss 2.048, picks the teacher's best option 23%
+  epoch 20: loss 2.029, picks the teacher's best option 24%
+  epoch 40: loss 2.025, picks the teacher's best option 25%
+  epoch 59: loss 2.021, picks the teacher's best option 25%
+  student after iteration 0: {'score': 17.808, 'confirmed': 2.9, 'marks': 4.94, 'false_confirmed': 0.68, 'map_frac': 0.985, 'minutes': 2.763, 'tape_confirmed_frac': 0.587}
+  best so far -> weights/mission_policy_v2.pt
+iteration 1: 6637 labelled decisions (3482 s); training
+  epoch 0: loss 2.067, picks the teacher's best option 20%
+  epoch 20: loss 2.052, picks the teacher's best option 21%
+  epoch 40: loss 2.050, picks the teacher's best option 21%
+  epoch 59: loss 2.049, picks the teacher's best option 21%
+  student after iteration 1: {'score': 17.955, 'confirmed': 2.67, 'marks': 4.94, 'false_confirmed': 0.51, 'map_frac': 0.98, 'minutes': 2.186, 'tape_confirmed_frac': 0.54}
+  best so far -> weights/mission_policy_v2.pt
+iteration 2: 9427 labelled decisions (3276 s); training
+  epoch 0: loss 2.073, picks the teacher's best option 20%
+  epoch 20: loss 2.061, picks the teacher's best option 21%
+  epoch 40: loss 2.058, picks the teacher's best option 21%
+  epoch 59: loss 2.057, picks the teacher's best option 20%
+  student after iteration 2: {'score': 16.579, 'confirmed': 2.51, 'marks': 4.94, 'false_confirmed': 0.49, 'map_frac': 0.975, 'minutes': 2.114, 'tape_confirmed_frac': 0.508}

@@ -1,0 +1,11 @@
+gen 0: best 17.96 mean 14.03 mu {'w_frontier': np.float64(0.924), 'w_view': np.float64(0.657), 'w_check': np.float64(3.345), 'travel_m': np.float64(1.853), 'min_value': np.float64(0.099)}
+gen 1: best 19.30 mean 15.69 mu {'w_frontier': np.float64(0.846), 'w_view': np.float64(0.478), 'w_check': np.float64(4.107), 'travel_m': np.float64(1.859), 'min_value': np.float64(0.047)}
+gen 2: best 20.10 mean 17.86 mu {'w_frontier': np.float64(0.891), 'w_view': np.float64(0.248), 'w_check': np.float64(4.415), 'travel_m': np.float64(1.616), 'min_value': np.float64(0.04)}
+gen 3: best 19.95 mean 18.04 mu {'w_frontier': np.float64(0.734), 'w_view': np.float64(0.197), 'w_check': np.float64(4.688), 'travel_m': np.float64(1.671), 'min_value': np.float64(0.012)}
+gen 4: best 24.67 mean 20.02 mu {'w_frontier': np.float64(0.489), 'w_view': np.float64(0.255), 'w_check': np.float64(5.046), 'travel_m': np.float64(1.701), 'min_value': np.float64(0.01)}
+gen 5: best 23.85 mean 20.69 mu {'w_frontier': np.float64(0.302), 'w_view': np.float64(0.211), 'w_check': np.float64(5.264), 'travel_m': np.float64(1.626), 'min_value': np.float64(0.022)}
+gen 6: best 22.16 mean 20.04 mu {'w_frontier': np.float64(0.153), 'w_view': np.float64(0.154), 'w_check': np.float64(5.166), 'travel_m': np.float64(1.605), 'min_value': np.float64(0.002)}
+gen 7: best 21.26 mean 18.61 mu {'w_frontier': np.float64(0.218), 'w_view': np.float64(0.104), 'w_check': np.float64(5.175), 'travel_m': np.float64(1.731), 'min_value': np.float64(0.005)}
+held-out tuned heuristic: {'score': 20.301, 'confirmed': 3.295, 'marks': 4.87, 'false_confirmed': 0.585, 'map_frac': 0.989, 'minutes': 3.902, 'tape_confirmed_frac': 0.677}
+
+[exited with code 0]

@@ -9,8 +9,15 @@ that is deployed on the full MuJoCo Go2 (Q3). Write-up, results and reproduction
 [Test2/README.md](Test2/README.md).
 
 
-## Phase 2: crime-dog investigator (simulator + real Go2)
+## Phase 2: crime-scene investigator, now on the real dog
 
+[Phase_2_Investigator/](Phase_2_Investigator/README.md):
+- **Simulation (Stage A):** the Go2 searches simulated crime scenes with bloodstain physics.
+- **Real dog (Stage R, in progress):** the Go2 explores the lab on its own, builds a LiDAR map, tags each
+  part with a zone (lab_1, lab_2, open_area, shelves) and walks to the zone you ask for. Terminal-only
+  walkthrough for the Linux laptop: [Phase_2_Investigator/real_robot/README.md](Phase_2_Investigator/real_robot/README.md).
+
+**Crime-dog mission (red vinyl search, simulator + real Go2 over Wi-Fi):**
 The Go2 maps unknown rooms with its LiDAR, finds the points of interest (red vinyl / tape pieces standing in for
 evidence, on floors and walls), checks them up close and reports where they are, while never coming closer than
 10 cm to anything. It runs on the real dog over Wi-Fi (`Phase_2_Investigator/scripts/real_mission.py`) and in a

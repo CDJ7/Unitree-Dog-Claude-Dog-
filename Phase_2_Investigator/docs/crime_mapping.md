@@ -232,7 +232,9 @@ Fixed on the way (all apply to the real dog too):
   of the floor; the policy stopped and every piece in the rooms it never looked into was missed (office 1,
   office 2, meeting room). Stop is now offered only once the camera has seen 70 % of the floor and 50 % of the
   surfaces, or nothing is left to look at (`mission.min_camera_*` in `real_go2.yaml`, `--min-camera`).
-  Without it: 11/23 pieces in 1.3-3.3 min (82-84 % mapped in two buildings); with it 14/23 + 1 in 3.7-5.6 min.
+  Without it: 11/23 pieces in 1.3-3.3 min (82-84 % mapped in two buildings;
+  `docs/media/buildings/ablation_no_stop_rule_summary.json`); with it 14/23 + 1 in 3.7-5.6 min (`summary.json`).
+  The two runs also differ in the cut-off-photo rule below, so this is not a clean comparison of the stop rule alone.
 * **Pieces cut off by the image edge.** Part of a 55 x 40 cm red bath mat looked vinyl-sized and was confirmed
   twice. A track now needs one uncut, vinyl-like photo (up to 2.6 m) besides its close ones; up close a tape
   strip almost always runs off the bottom of the frame, so cut-off close photos still count.
