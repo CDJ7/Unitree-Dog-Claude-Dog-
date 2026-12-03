@@ -30,6 +30,10 @@ def _policy(spec):
     from navigation.mission_policy import HeuristicPolicy, LearnedPolicy, PhasedPolicy
     if spec == "heuristic":
         return HeuristicPolicy()
+    tuned = ROOT / "weights/mission_heuristic_tuned.json"
+    if spec in ("rollout", "tuned") and tuned.exists():
+        import json
+        return HeuristicPolicy(**json.load(open(tuned)))     # CEM-tuned on mission score: a stronger teacher
     if spec == "rollout":
         return HeuristicPolicy(w_check=4.0, min_value=0.05)
     if spec == "phased":
@@ -136,7 +140,8 @@ def main():
     import torch
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    samples, rollin = [], "heuristic"
+    ap_rollin = "tuned" if (ROOT / "weights/mission_heuristic_tuned.json").exists() else "heuristic"
+    samples, rollin = [], ap_rollin
     log = {"iterations": []}
     with Pool(a.workers) as pool:
         for it in range(a.iters):
@@ -159,7 +164,7 @@ def main():
                 print(f"  best so far -> {out}", flush=True)
             rollin = str(it_path)
         final = {}
-        for spec in ("phased", "heuristic", str(out)):
+        for spec in ("phased", "heuristic", "tuned", str(out)):
             rows = pool.map(evaluate, [(EVAL_SEED_BASE + i, spec) for i in range(a.eval)])
             final["student" if spec == str(out) else spec] = summarize(rows)
             print(f"held-out {('student' if spec == str(out) else spec):10s}: {final['student' if spec == str(out) else spec]}",

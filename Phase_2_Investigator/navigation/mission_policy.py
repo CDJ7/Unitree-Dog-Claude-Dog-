@@ -242,6 +242,9 @@ def load_policy(spec, device="cpu"):
     """'heuristic' or a path to a distilled policy (.pt)."""
     if spec in (None, "", "heuristic"):
         return HeuristicPolicy()
+    if str(spec).endswith(".json"):                  # tuned heuristic weights (CEM on mission score)
+        import json
+        return HeuristicPolicy(**json.load(open(spec)))
     return LearnedPolicy(spec, device)
 
 
