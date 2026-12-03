@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "position": [
+    3.2,
+    2.4
+  ],
+  "yaw": 0.0,
+  "clearanceMeters": 0.8,
+  "robotRadiusMeters": 0.5,
+  "method": "hand-placed",
+  "sceneId": "csi_apartment"
+}

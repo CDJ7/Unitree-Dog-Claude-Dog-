@@ -15,9 +15,13 @@ MECHS = {"impact", "castoff", "projected", "drip", "transfer"}
 @pytest.mark.parametrize("path", scenario_paths(), ids=lambda p: p.stem)
 def test_config_schema(path):
     s = yaml.safe_load(path.read_text())
+    assert len(s["spawn"]) == 3
+    if s.get("marks"):                     # red-vinyl scenarios (6-8): tape pieces + red objects, no spatter
+        assert not s["events"] and len(s["marks"]) >= 6 and len(s["distractors"]) >= 3
+        assert all(m["surface"] in ("floor", "wall") and m.get("room") for m in s["marks"])
+        return
     for key in ("id", "environment", "spawn", "mannequins", "obstacles", "distractors", "events", "summary"):
         assert key in s, key
-    assert len(s["spawn"]) == 3
     assert any(m["role"] == "victim" for m in s["mannequins"])
     assert len(s["obstacles"]) >= 1 and len(s["distractors"]) >= 2
     for e in s["events"]:
@@ -27,11 +31,12 @@ def test_config_schema(path):
 
 def test_five_scenarios_cover_all_mechanisms_and_weapon_categories():
     mechs, cats = set(), set()
-    for p in scenario_paths():
+    spatter = [p for p in scenario_paths() if yaml.safe_load(p.read_text())["events"]]
+    for p in spatter:
         s = yaml.safe_load(p.read_text())
         mechs |= {e["mechanism"] for e in s["events"]}
         cats |= {e["weapon_category"] for e in s["events"]}
-    assert len(scenario_paths()) == 5
+    assert len(spatter) == 5 and len(scenario_paths()) == 8          # + 3 red-vinyl building scenarios
     assert mechs == MECHS
     assert cats == {"blunt", "edged", "none"}
 

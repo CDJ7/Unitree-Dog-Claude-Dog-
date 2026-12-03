@@ -102,8 +102,9 @@ class EvidenceHook:
                 "detect_ms_median": round(float(np.median(self.ms)), 1) if self.ms else None}
 
 
-def finish(nav, det, pmap, evidence, windows, cands, out_dir, title, extra=None):
-    """Reconstruction on the verified stains, map, JSON outputs. Returns the reconstruction."""
+def finish(nav, det, pmap, evidence, windows, cands, out_dir, title, extra=None, crime_path=True):
+    """Reconstruction on the verified stains, map, JSON outputs. Returns the reconstruction. crime_path=False
+    (red-vinyl search, no crime to reconstruct) leaves the attack spot / trail off the map."""
     from analysis.crime_path import reconstruct
     from analysis.verify import verified_map
     from scripts.crime_mission import draw
@@ -121,5 +122,5 @@ def finish(nav, det, pmap, evidence, windows, cands, out_dir, title, extra=None)
            "navigation": {k: v for k, v in nav.report().items() if k not in ("goals", "collisions")}}
     res.update(extra or {})
     json.dump(res, open(out / "reconstruction.json", "w"), indent=1, default=float)
-    draw(nav, None, vmap, rec, out / "map.png", title, windows=windows, candidates=cands)
+    draw(nav, None, vmap, rec if crime_path else None, out / "map.png", title, windows=windows, candidates=cands)
     return rec

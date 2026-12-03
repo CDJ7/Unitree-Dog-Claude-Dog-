@@ -22,6 +22,50 @@ The safety layer works independently of the map:
 
 A run never needs a human. If it gets stuck (no progress for 8 s), it backs off and gives up on that goal.
 
+## Mission policy: one decision loop (`mission_policy.py`, `rl/`)
+
+The crime-dog mission (real dog: `scripts/real_mission.py`; simulator buildings: `scripts/building_missions.py`)
+no longer runs explore -> camera patrol -> revisit as three phases. It runs one loop. At every decision the dog
+lists its options and a policy picks one:
+
+| Option | What it is |
+|---|---|
+| frontier | up to 6 frontier goals (the edge of the mapped area) |
+| view | up to 4 camera viewpoints that would show unseen floor / wall |
+| check | up to 4 stand-off spots 0.8-1.3 m from a promising stain track, facing it (one check per track) |
+| stop | end the mission |
+
+Each option is described by 12 numbers (kind, distance, travel time, expected new map / camera area, the track's
+vinyl-likeness and photos, ...) and 8 global ones (time used, map and camera coverage, open / confirmed tracks).
+
+Stain photos are grouped into object-level tracks (`analysis/tracks.py`): a photo's position error grows with
+range, so close photos decide where a piece is, and a track seen up close (<= 1.6 m) and vinyl-like from 2
+viewpoints is confirmed on the way past, with no trip back.
+
+**The distilled policy** (`weights/mission_policy.pt`, the default; a 20 -> 64 -> 64 -> 1 MLP that scores each
+option) was distilled in `rl/mission_env.py`, a 2-D whole-mission environment built on the real map, coverage and
+tracker code (3-7 tape pieces on floors and walls, 3-10 red distractors, a detection model fitted to the dog's
+runs). The teacher tries every option in a copy of the world (it knows where the tape and distractors are) and
+finishes the mission with a base policy. The student sees only what the dog sees and learns the teacher's choice
+(cross-entropy to softmax(Q / 2), 3 DAgger iterations, `rl/distill_mission.py`). Ideas from Co-NavGPT2 (a planner
+choosing among described frontiers), TARE / Go2_planner_suite (value per travel time over frontiers and
+viewpoints) and go2-semantic-nav (object tracks, reachable stand-off goals).
+
+Held-out test, 200 missions the policy never trained on:
+
+| Policy | Score | Tape confirmed | False confirmed | Mission time |
+|---|---|---|---|---|
+| Old explore -> patrol -> revisit | 17.3 | 59.5 % | 0.53 | 3.7 min |
+| Hand-set weights (`heuristic`) | 17.0 | 54.5 % | 0.47 | 2.8 min |
+| Hand-set weights tuned on mission score (`weights/mission_heuristic_tuned.json`) | 20.3 | 68 % | 0.59 | 3.9 min |
+| **Distilled (`weights/mission_policy.pt`)** | **20.2** | 58.5 % | **0.46** | **2.2 min** |
+| Teacher (knows the truth; 60 missions) | 27.7 | 74 % | 0.35 | 2.6 min |
+
+Score = 10 x tape confirmed - 8 x false confirmed - 15 x unmapped fraction - 2 x minutes. Choose the policy with
+`--policy` (`heuristic`, a `.json` of tuned weights, or a `.pt`); `--phased` on the real dog runs the old three
+phases. What did not help: a stronger teacher, softer / sharper targets, bigger networks (the teacher's values
+come from 2 rollouts and are noisy; details in `docs/crime_mapping.md`).
+
 ## Where simulation and the real Go2 differ
 
 | | Simulation | Real Go2 (Phase 1) |

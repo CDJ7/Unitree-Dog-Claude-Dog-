@@ -8,3 +8,18 @@ which zone of the scene it is in from its camera (Q1, ResNet18), and learns an e
 that is deployed on the full MuJoCo Go2 (Q3). Write-up, results and reproduction commands:
 [Test2/README.md](Test2/README.md).
 
+
+## Phase 2: crime-dog investigator (simulator + real Go2)
+
+The Go2 maps unknown rooms with its LiDAR, finds the points of interest (red vinyl / tape pieces standing in for
+evidence, on floors and walls), checks them up close and reports where they are, while never coming closer than
+10 cm to anything. It runs on the real dog over Wi-Fi (`Phase_2_Investigator/scripts/real_mission.py`) and in a
+MuJoCo simulator with the same code path.
+
+- **Mission policy:** one decision loop (explore, look, check a likely piece, or stop) driven by a policy distilled
+  in a whole-mission simulator. 40 % faster than the old explore -> patrol -> revisit mission for the same share
+  of pieces found ([navigation/README.md](Phase_2_Investigator/navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl)).
+- **Multi-room simulator buildings:** an apartment, an office floor and a warehouse, each with red vinyl pieces in
+  every room and red objects that are not vinyl; every run writes a 3-D LiDAR map with the points of interest
+  ([Phase_2_Investigator/README.md](Phase_2_Investigator/README.md#multi-room-buildings-scenarios-6-8)).
+- Details, results and limitations: [Phase_2_Investigator/docs/crime_mapping.md](Phase_2_Investigator/docs/crime_mapping.md).

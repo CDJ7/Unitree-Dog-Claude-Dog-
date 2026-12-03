@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "position": [
+    1.2,
+    0.9
+  ],
+  "yaw": 1.5708,
+  "clearanceMeters": 0.8,
+  "robotRadiusMeters": 0.5,
+  "method": "hand-placed",
+  "sceneId": "csi_warehouse"
+}

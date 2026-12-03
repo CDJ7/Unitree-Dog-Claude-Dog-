@@ -211,3 +211,35 @@ the best option, the student 6.0. The teacher's 2-rollout values are noisy, so t
 bad options. Things that did not help: the CEM-tuned heuristic inside the teacher (v2: 17.8 / 18.0 / 16.6 against
 20.2), softer or sharper targets (tau 1 / 4), larger networks (3 x 128 overfits: 6.6-7.0). The 2 x 64 student
 (`weights/mission_policy.pt`) stays the default.
+
+## Multi-room buildings (2026-12-03)
+
+Three buildings generated from floor plans (`sim_env/buildings.py`: apartment 10 x 7 m / 5 rooms, office floor
+14 x 8 m / corridor + 6 rooms, warehouse 12 x 9 m / rack aisles + lab + office), scenarios 6-8 with 7-8 red
+vinyl / tape pieces each (floors and walls, every room) and 4-5 red objects that are not vinyl.
+`scripts/building_missions.py` runs the real dog's code path in each (guard, navigator, detector, tracker, the
+distilled policy) and writes a 3-D LiDAR map (`analysis/lidar_map.py`: every full-height LiDAR point in 5 cm
+voxels -> `lidar_map.ply` + a 3-D / top view with the points of interest). Results: README, *Multi-room
+buildings*. Floor pieces 13/15 found, wall pieces 0/8, no false confirmations, 3.7-5.6 min, no collisions.
+
+Fixed on the way (all apply to the real dog too):
+
+* **LiDAR free space through walls.** A scan bin without a return was free out to 8 m. The obstacle band
+  (body z -0.2..0.3 m) holds few voxels at range, and the simulated LiDAR fewer still, so the grid cleared free
+  space behind walls; the dog then chased frontier goals outside the building (5 min of a 10 min office run).
+  Now a bin without a return clears only 2 m (`lidar.no_return_free_m`).
+* **Stop rule.** LiDAR maps a room from its doorway, so the map looked finished while the camera had seen 30-40 %
+  of the floor; the policy stopped and every piece in the rooms it never looked into was missed (office 1,
+  office 2, meeting room). Stop is now offered only once the camera has seen 70 % of the floor and 50 % of the
+  surfaces, or nothing is left to look at (`mission.min_camera_*` in `real_go2.yaml`, `--min-camera`).
+  Without it: 11/23 pieces in 1.3-3.3 min (82-84 % mapped in two buildings); with it 14/23 + 1 in 3.7-5.6 min.
+* **Pieces cut off by the image edge.** Part of a 55 x 40 cm red bath mat looked vinyl-sized and was confirmed
+  twice. A track now needs one uncut, vinyl-like photo (up to 2.6 m) besides its close ones; up close a tape
+  strip almost always runs off the bottom of the frame, so cut-off close photos still count.
+* Simulator camera calibration of the mark model: `sim_env/config/vinyl_sim.yaml` (the real dog's is in
+  `real_go2.yaml`): with the real 41 px background window a piece 1 m away is wider than the window and is
+  measured hollow; the sim uses 101 px and its own size band (9 cm piece 17-56, strip 50-110, mat / toy box
+  280-920).
+
+Open: wall pieces (a level camera 37 cm up; viewpoints are chosen for floor coverage), a red toolbox face can pass
+for a strip (seen once), results vary between runs (one run per building so far).

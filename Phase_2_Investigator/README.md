@@ -6,6 +6,10 @@ impact angles, directionality, area of origin, pattern (mechanism)
 classification and the weapon categories the pattern is *consistent with*.
 Forensic-science education project; people appear only as simple mannequins.
 
+**Update (3 Dec 2026):** the crime-dog mission (real Go2 + simulator) runs as one decision loop with a
+distilled policy, and the simulator has three multi-room buildings with a 3-D LiDAR map per run: see
+[Multi-room buildings](#multi-room-buildings-scenarios-6-8) and [docs/crime_mapping.md](docs/crime_mapping.md).
+
 **Status (29 Oct 2026):** Stage A (simulation) is built: A1-A6 and the Stage A checklist with
 evidence ([docs/stage_a_checklist.md](docs/stage_a_checklist.md)). Waiting for confirmation before
 Stage B (analysis + GUI). The BPA maths and mechanism classifier built earlier stay untouched until then.
@@ -58,8 +62,14 @@ it in `sim_env/build/`. Outputs go to `outputs/`, `runs/` and `datasets/` (all g
 | 3 | `s3_bedroom_fall` | house 186 bedroom (north-east) | low impact (head on nightstand), drip, hand smear on the wall | none (fall) |
 | 4 | `s4_bedroom_castoff` | house 186 bedroom (desk) | stab: small impact on the south wall, two overhead cast-off swings onto the bed | edged (knife) |
 | 5 | `s5_simple_room_bat` | `csi_simple_room` (our package) | impact on the south wall, drag smear on the floor, drip trail from the bat | blunt (bat) |
+| 6 | `s6_apartment_vinyl` | `csi_apartment` (10 x 7 m, 5 rooms) | 8 red vinyl / tape pieces on floors and walls, 5 red objects | - |
+| 7 | `s7_office_vinyl` | `csi_office` (14 x 8 m, corridor + 6 rooms) | 8 red vinyl / tape pieces, 5 red office objects | - |
+| 8 | `s8_warehouse_vinyl` | `csi_warehouse` (12 x 9 m, rack aisles, lab, office) | 7 red vinyl / tape pieces, 4 red pieces of equipment | - |
 
-Every scenario has:
+Scenarios 6-8 match the real tests: the points of interest are red vinyl / tape pieces (9 x 9 cm and 30 x 5 cm),
+not spatter. See [Multi-room buildings](#multi-room-buildings-scenarios-6-8) below.
+
+Scenarios 1-5 have:
 - mannequins (capsule figures; the victim in its final posture);
 - obstacles in the robot's path;
 - 3 red distractors (cushion, book, mug, towel) that are not blood.
@@ -146,6 +156,53 @@ The sensor viewer shows:
 Driving goes through `navigation/velocity.py` (cmd_vel, speed limits, dead-man). Recorded runs are
 read back with `sim_env.recorder.RunReader`.
 
+## Multi-room buildings (scenarios 6-8)
+
+Three generated buildings (`sim_env/buildings.py`), each several rooms joined by 1 m doorways, with red vinyl /
+tape pieces (9 x 9 cm, 30 x 5 cm) on floors and walls in the rooms, as on the real tests, plus red objects that
+are not vinyl (a bath mat, toy box, extinguisher, toolbox, bucket, mugs, books):
+
+![The three buildings](docs/media/buildings_overview.jpg)
+
+```bash
+python scripts/building_missions.py                    # all three, in parallel (~10 min): outputs/buildings/
+python scripts/building_missions.py --scenario 7       # one building
+./scripts/run_sim.sh --scenario 6 --mode sensors       # drive around one yourself
+```
+
+Each run is the **real dog's code path** against the simulator (as `scripts/check_real_adapter.py`): the 10 cm
+guard, the dog's footprint and speeds, the red-vinyl detector, the object tracks and the single decision loop
+with the distilled mission policy (`weights/mission_policy.pt`), then the photo-only verification. Outputs per
+building in `outputs/buildings/<scenario>/`:
+
+- `lidar_map.ply`: a **3-D LiDAR map** of the building (every LiDAR point, 5 cm voxels, coloured by height; opens
+  in CloudCompare / MeshLab / Open3D), and `lidar_map_3d.png` with the points of interest and the true pieces;
+- `map.png`, `report.html`, `pois.json`: the mission's 2-D map, report and verified points of interest;
+- `result.json`: per piece, per room, false confirmations, map coverage, timing; `outputs/buildings/summary.md`
+  across the buildings.
+
+Results (2026-12-03, one run each, 10 min limit):
+
+| Building | Vinyl confirmed | + probable | False confirmed | Floor mapped | Mission | Collisions |
+|---|---|---|---|---|---|---|
+| Apartment (10 x 7 m, 5 rooms) | 5/8 | 0 | 0 | 97 % | 4.0 min | 0 |
+| Office floor (14 x 8 m, corridor + 6 rooms) | 4/8 | 1 | 0 | 89 % | 5.6 min | 0 |
+| Warehouse (12 x 9 m, rack aisles, lab, office) | 5/7 | 0 | 0 | 99 % | 3.7 min | 0 |
+
+**Floor pieces: 13 of 15 found** (12 confirmed + 1 probable), within 8-19 cm. **Wall pieces: 0 of 8.** Five were
+never in a photo and three only from far away: the camera is level 37 cm above the floor, and the viewpoints and
+checks are chosen for floor coverage. That is the next thing to fix (a viewpoint that faces a wall, close checks
+of wall tracks).
+
+| Apartment | Office | Warehouse |
+|---|---|---|
+| ![](docs/media/buildings_s6_lidar3d.png) | ![](docs/media/buildings_s7_lidar3d.png) | ![](docs/media/buildings_s8_lidar3d.png) |
+| ![](docs/media/buildings_s6_map.png) | ![](docs/media/buildings_s7_map.png) | ![](docs/media/buildings_s8_map.png) |
+
+Sim-specific settings: the simulator camera's own vinyl calibration (`sim_env/config/vinyl_sim.yaml`: how this
+camera measures a 9 cm piece; the real dog keeps `real/real_go2.yaml`'s). The policy, tracker, guard and
+navigation are the real dog's.
+
 ## Spatter, BPA and classifier (no simulator needed)
 
 ```bash
@@ -215,7 +272,10 @@ positives.
 
 The dog maps an unknown room, avoids objects and floor stains, puts blood-like stains and objects on a map
 of points of interest, and reconstructs the likely crime path (attack spot -> final location) without a body
-or bloodstain-pattern analysis. Stain segmentation (U-Net), YOLO-World and a TD7 local-driving policy run on
+or bloodstain-pattern analysis. Since 2026-12-03 the mission is one decision loop with a distilled policy, 40 %
+faster than explore -> patrol -> revisit for the same share of pieces found
+([navigation/README.md](navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl)), and it runs
+in the multi-room buildings above. Stain segmentation (U-Net), YOLO-World and a TD7 local-driving policy run on
 the GPU. The same code runs on the real Go2 over Wi-Fi (`scripts/real_mission.py`, untested on the dog yet).
 Held-out sim test (20 full missions): attack spot within 1 m in 50%, best final location within 1 m in 60%.
 Details, commands, results and limitations: [docs/crime_mapping.md](docs/crime_mapping.md).
@@ -257,9 +317,10 @@ Analysis:
 
 | Folder | Contents |
 |---|---|
-| `sim_env/` | runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment package (`scene_packages/`) |
-| `navigation/` | velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer, inspect |
-| `analysis/` | BPA maths and classifier (Stage B, built earlier) |
+| `sim_env/` | runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment packages (`scene_packages/`: the simple room and the 3 buildings from `buildings.py`) |
+| `navigation/` | velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer, inspect; `mission_policy.py` (the decision loop) and `rl/` (mission environment, distillation) |
+| `analysis/` | BPA maths and classifier (Stage B, built earlier); POI map, crime path, stain verification, object tracks (`tracks.py`), 3-D LiDAR map (`lidar_map.py`) |
+| `real/` | the real Go2 behind the simulator's interface (`go2_session.py`, `real_go2.yaml`), shared mission steps |
 | `training/` | COCO dataset builder (A6), mechanism classifier training |
 | `evaluation/` | scoring against ground truth |
 | `tests/` | pytest suite |

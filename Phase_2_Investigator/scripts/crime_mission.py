@@ -81,7 +81,7 @@ def draw(nav, gt, pmap, rec, path, title, windows=None, candidates=None):
     for p in pmap.objects():
         ax.plot(*p.xy, "D", color="tab:cyan", ms=6)
         ax.annotate(p.label, p.xy, fontsize=7, color="teal", xytext=(3, 3), textcoords="offset points")
-    if rec.attack:
+    if rec is not None and rec.attack:
         if rec.trail:
             t = np.array([rec.attack.xy] + rec.trail)
             ax.plot(t[:, 0], t[:, 1], ":", color="black", lw=1.5, label="trail")

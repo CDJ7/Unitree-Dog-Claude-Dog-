@@ -1,0 +1,13 @@
+# The simulator camera's calibration of the red-vinyl mark model (2026-12-03), used by scripts/building_missions.py
+# in place of real/real_go2.yaml's `verify.mark` and two detector settings. Same idea as the real dog's
+# calibration (docs/crime_mapping.md): the mark model describes how THIS camera measures a 9 x 9 cm piece.
+#
+# Measured in scenario 6 from 1.0-2.3 m (bg_px 101): 9 x 9 cm pieces area 17-56 (POIDetector's area_cm2 scale),
+# 30 x 5 cm strips 50-110, hue -1..2, saturation 120-243, fill 0.57-0.88. The red distractors: a toy box 280-830,
+# a bath mat 285-920. With the real dog's bg_px 41 a piece 1 m away is wider than the background window and its
+# middle is lost (area ~8, split in two), so the sim uses 101 px.
+detector:
+  bg_px: 101
+verify:
+  mark: {area: 48.0, area_lo: 0.35, area_hi: 2.3, area_tol: 2.2, hue_lo: -8, hue_hi: 6, hue_soft: 2.0,
+         sat_lo: 35, sat_hi: 85, fill_lo: 0.2, fill_hi: 0.55}
