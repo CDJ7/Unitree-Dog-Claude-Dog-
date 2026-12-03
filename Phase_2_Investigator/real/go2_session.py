@@ -147,8 +147,10 @@ class RealGo2Session:
         # each return over its neighbours or the map would see through walls between voxels
         from scipy.ndimage import minimum_filter1d
         ranges = minimum_filter1d(ranges, size=c["fill_bins"], mode="wrap")
+        # a bin with no voxel in the obstacle band is NOT free out to the map's range: at range the band holds few
+        # voxels (and the simulated LiDAR is sparser still), so that would clear free space through walls
         return LidarScan(self.time, ranges, -math.pi, 2 * math.pi / n, 0.2, c["max_range_m"], pts.astype(np.float32),
-                         self.T_world_body(), "go2_voxel_map")
+                         self.T_world_body(), "go2_voxel_map", no_return_m=c.get("no_return_free_m", 2.0))
 
     def depth_points(self):
         pts = self._band_points_body()
@@ -156,6 +158,17 @@ class RealGo2Session:
             return np.zeros((0, 3))
         T = self.T_world_body()
         return pts @ T[:3, :3].T + T[:3, 3]
+
+    def points_world(self, max_range=None):
+        """Every LiDAR point (full height, not only the obstacle band) in the world frame: for the 3-D map."""
+        got = self.wl.body_points(self.cfg["lidar"]["max_age_s"])
+        if got is None or not len(got[0]):
+            return np.zeros((0, 3))
+        p = got[0]
+        if max_range:
+            p = p[np.hypot(p[:, 0], p[:, 1]) <= max_range]
+        T = self.T_world_body()
+        return p @ T[:3, :3].T + T[:3, 3]
 
     def contacts(self):
         return []

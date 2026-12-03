@@ -78,6 +78,9 @@ def main():
                     help="decision policy: a distilled policy (.pt, default weights/mission_policy.pt if present) or "
                          "'heuristic' (navigation/mission_policy.py)")
     ap.add_argument("--mission", type=float, default=420.0, help="max seconds for the whole mission (single loop)")
+    ap.add_argument("--min-camera", nargs=2, type=float, default=None, metavar=("FLOOR", "SURFACES"),
+                    help="stop only once the camera has seen this fraction of floor and walls (default: real_go2.yaml "
+                         "mission section; 0 0 = let the policy stop whenever it likes)")
     ap.add_argument("--phased", action="store_true",
                     help="the old mission instead: explore, then camera patrol, then revisit every candidate")
     ap.add_argument("--explore", type=float, default=900.0, help="--phased: max seconds of frontier exploration")
@@ -210,7 +213,13 @@ def main():
             policy = load_policy(spec)
             phase = "mission"
             log.info("Mission (one decision loop, policy %s, up to %.0f s; SPACE = stop)", Path(spec).name, a.mission)
-            decisions = run_mission(nav, tracker, policy, max_time=a.mission)
+            from navigation.mission_policy import OptionConfig
+            mc = a.min_camera or (cfg.get("mission", {}).get("min_camera_floor", 0.0),
+                                  cfg.get("mission", {}).get("min_camera_surfaces", 0.0))
+            log.info("Stop rule: camera must have seen %.0f%% of the floor and %.0f%% of the walls", 100 * mc[0],
+                     100 * mc[1])
+            decisions = run_mission(nav, tracker, policy, max_time=a.mission,
+                                    cfg=OptionConfig(min_camera_floor=mc[0], min_camera_surfaces=mc[1]))
             cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
         phase = "done"
     except Abort:

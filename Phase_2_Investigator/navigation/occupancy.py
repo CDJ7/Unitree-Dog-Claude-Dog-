@@ -58,7 +58,8 @@ class OccupancyGrid:
         ang = scan.angles
         rng = scan.ranges.astype(float)
         hit = np.isfinite(rng) & (rng <= max_range)
-        reach = np.where(hit, rng, max_range)
+        nr = getattr(scan, "no_return_m", None)
+        reach = np.where(hit, rng, max_range if nr is None else min(nr, max_range))
         d_local = np.stack([np.cos(ang), np.sin(ang), np.zeros_like(ang)], -1)
         d_world = d_local @ T[:3, :3].T
         d_xy = d_world[:, :2] / np.maximum(np.linalg.norm(d_world[:, :2], axis=1, keepdims=True), 1e-9)

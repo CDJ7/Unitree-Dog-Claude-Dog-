@@ -33,6 +33,7 @@ class TrackConfig:
     confirm_views: int = 2
     view_bin_m: float = 0.4
     view_bin_deg: float = 30.0
+    whole_m: float = 2.6          # the uncut vinyl-like photo a confirmation needs may be this far
 
 
 def sighting_sigma(r, cfg):
@@ -136,7 +137,11 @@ class Tracker:
         views = {(int(m[2][0] // c.view_bin_m), int(m[2][1] // c.view_bin_m),
                   int((math.degrees(math.atan2(t.xy[1] - m[2][1], t.xy[0] - m[2][0])) % 360) // c.view_bin_deg))
                  for m in close}
-        t.confirmed = len(frames) >= c.confirm_frames and len(views) >= c.confirm_views
+        # at least one photo that shows the whole piece (not cut off by the image edge, whose size is unknown: part
+        # of a big red mat looks like a vinyl piece) and still looks like vinyl
+        whole = any(not getattr(m[5], "clipped", False) and (m[4] is None or m[4] >= c.sim_confirm)
+                    for m in t.members if m[3] <= c.whole_m)
+        t.confirmed = len(frames) >= c.confirm_frames and len(views) >= c.confirm_views and whole
 
     # ----------------------------------------------------------------- output
     def promising(self, min_sim=0.40, min_frames=2):

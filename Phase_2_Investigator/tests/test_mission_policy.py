@@ -86,3 +86,17 @@ def test_learned_policy_scores_options(tmp_path):
     opts, g = env.reset(5)
     s = pol.scores(opts, g)
     assert s.shape == (len(opts),) and 0 <= pol.choose(opts, g) < len(opts)
+
+
+def test_a_track_needs_one_uncut_photo_to_be_confirmed():
+    """Sim building s6: a red bath mat cut off by the image edge looked vinyl-sized and was confirmed. Cut-off
+    photos still count, but one photo must show the whole piece looking like vinyl."""
+    from types import SimpleNamespace as NS
+    cut, whole = NS(clipped=True), NS(clipped=False)
+    tr = Tracker()
+    for f, cam in enumerate(([0.0, 0.0], [0.0, 0.0], [0.3, -1.0], [0.3, -1.0])):
+        tr.add(f, [1.0, 0.0], cam, 0.9, payload=cut)          # close, vinyl-like, but always cut off
+    tr.add(9, [1.0, 0.0], [-1.0, 0.0], 0.1, payload=whole)    # the whole thing in view: far too big
+    assert not tr.tracks[0].confirmed
+    tr.add(10, [1.0, 0.0], [-1.0, 0.2], 0.9, payload=whole)   # a real piece: once seen whole, it confirms
+    assert tr.tracks[0].confirmed

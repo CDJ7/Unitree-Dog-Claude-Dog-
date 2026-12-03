@@ -41,6 +41,12 @@ class OptionConfig:
     check_dist: tuple = (0.8, 1.3)    # stand this far from a track to check it
     check_min_sim: float = 0.40
     frontier_min_cells: int = 6
+    # stop rule (2026-12-03, buildings): LiDAR maps a room from its doorway, so the map looks finished long before
+    # the camera has looked around; the distilled policy then stopped with ~30 % of the floor / walls in view and
+    # missed every piece in the rooms it never looked into. Stop is only offered once the camera has seen this
+    # much floor and surface (walls, furniture faces), or when no frontier / viewpoint is left. 0 = off.
+    min_camera_floor: float = 0.0
+    min_camera_surfaces: float = 0.0
 
 
 @dataclass
@@ -274,6 +280,10 @@ def run_mission(nav, tracker, policy, max_time=420.0, cfg: OptionConfig | None =
         featurize(opts, st.position[:2], st.yaw)
         from navigation.frontier import frontier_cells
         g = global_state(nav.grid, nav.coverage, tracker, nav.sim.time - t0, int(frontier_cells(nav.grid).sum()))
+        cov = nav.coverage.coverage()
+        if (cov["floor"] < cfg.min_camera_floor or cov["surfaces"] < cfg.min_camera_surfaces) and \
+                any(x.kind in ("frontier", "view") for x in opts):
+            opts = [x for x in opts if x.kind != "stop"]          # not done looking yet
         k = policy.choose(opts, g)
         o = opts[k]
         rec = {"t": round(nav.sim.time - t0, 1), "kind": o.kind, "n_options": len(opts),

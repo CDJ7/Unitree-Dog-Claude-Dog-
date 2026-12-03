@@ -76,6 +76,7 @@ class Sighting:
     sat: float | None = None
     fill: float | None = None
     sim: float | None = None            # similarity to the mark, 0..1 (None: no mark model)
+    clipped: bool = False               # touches the image edge: size unknown, not used to confirm
 
 
 @dataclass
@@ -152,6 +153,10 @@ class EvidenceLog:
                          getattr(b, "hue", None), getattr(b, "sat", None), getattr(b, "fill", None))
             if self.mark:
                 s.sim = similarity(s, self.mark)
+            # cut off by the image edge: its size is unknown (part of a big red mat looks like a vinyl piece; sim
+            # building s6 confirmed a bath mat twice that way). The tracker only confirms a track that also has an
+            # uncut vinyl-like photo (analysis/tracks.py)
+            s.clipped = x <= 2 or y <= 2 or x + w >= W - 3 or y + h >= H - 3
             self.sightings.append(s)
             if self.tracker is not None:
                 self.tracker.add(k, s.xyz, s.cam_xy, s.sim, payload=s)
