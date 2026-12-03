@@ -179,3 +179,29 @@ room: free space reaching its edge ends exploration early (that is what stopped 
   are on the lab laptop; the commands above rebuild them (about 2.5 h in total).
 * The scenes come from one random generator: the rules were checked on held-out scenes, but all scenes share its
   assumptions (for example, a drip-trail victim sits against a wall).
+
+## One decision loop instead of explore -> patrol -> verify (2026-12-02)
+
+Run 20261202_175007 took 14.5 min: explore 3:15, camera patrol 3:28, verify 7:49, average speed 0.035 m/s, and the
+verify phase rejected the real tape (revisit photos 2-3.5 m away placed it 0.5-1.3 m off). The mission is now one
+loop (`navigation/mission_policy.py`, default in `scripts/real_mission.py`; `--phased` keeps the old run):
+
+* **Options** at every decision: up to 6 frontiers, 4 camera viewpoints (unseen floor / walls), 4 checks of
+  promising stain tracks (a spot 0.8-1.3 m from the track, facing it), or stop. Each is described by the same
+  12 option + 8 global features on the dog and in training.
+* **Tracks** (`analysis/tracks.py`, after go2-semantic-nav's object graph): every stain photo carries a position
+  sigma that grows with range (0.04 + 0.05 r + 0.04 r^2); it joins the compatible track or starts one; a track's
+  position is the inverse-variance mean, so close photos decide where a piece is. A track is **confirmed** when
+  >= 3 photos from >= 2 viewpoints within 1.6 m are vinyl-like (similarity >= 0.6): on the way past, no trip back.
+  On run 20261202_175007 it turns 73 candidates into 35 tracks and confirms 4 tape tracks from exploration alone.
+* **Policy**, distilled (`navigation/rl/distill_mission.py`) in a 2-D whole-mission environment
+  (`navigation/rl/mission_env.py`: sim floor maps + clutter, 3-7 tape pieces on floor/walls, 3-10 red distractors,
+  the dog's map/coverage/tracks built with the real code, detection and position-error model fitted to the real
+  runs). Teacher: tries every option in a copy of the world (privileged: true walls, tape, distractors) and
+  completes the mission with a base policy; student: MLP on observable features, cross-entropy to softmax(Q/2),
+  DAgger roll-ins. Score: 10 x tape confirmed - 8 x false confirmed - 15 x unmapped fraction - 2 x minutes.
+  Ideas from Co-NavGPT2 (a global planner choosing among described frontiers), TARE / Go2_planner_suite (value per
+  travel time over frontiers and viewpoints), go2-semantic-nav (object tracks, reachable stand-off goals).
+* **Less dead time**: 0.40 m/s forward, 0.18 side, 0.70 rad/s (was 0.25 / 0.12 / 0.45; the guard's stopping
+  distance grows with speed), stuck after 5 s (was 8), back off 0.6 m (was 1.0), walking backwards / sideways out
+  of tight spots (`PurePursuit.command_omni`).

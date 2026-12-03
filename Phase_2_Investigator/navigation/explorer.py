@@ -47,12 +47,13 @@ class NavLog:
 
 class Navigator:
     def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True, tight_radius=TIGHT_RADIUS,
-                 safety=None, holonomic=False):
+                 safety=None, holonomic=False, limits=None):
         self.sim = sim
-        self.vel = SimVelocity(sim, NAV_LIMITS)
+        self.limits = limits or NAV_LIMITS
+        self.vel = SimVelocity(sim, self.limits)
         self.safety = safety or SafetyLayer()
         self.tight_radius = tight_radius
-        self.follower = PurePursuit()
+        self.follower = PurePursuit(v_max=self.limits.vx, w_max=self.limits.wz)
         self.holonomic = holonomic               # walk sideways / backwards along the path (the real Go2)
         self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
         st = sim.state()
@@ -207,7 +208,8 @@ class Navigator:
                 n_coll = len(self.log.collisions)
                 vx, vy, wz, done = self.driver.command(st, path, self.scan, bumped)
             elif self.holonomic:
-                vx, vy, wz, done = self.follower.command_omni(st, path)
+                vx, vy, wz, done = self.follower.command_omni(st, path, vy_max=self.limits.vy,
+                                                              v_back=self.limits.vx / 2)
                 if self._clear_at(st.position[:2]) < 0.40:
                     vx, vy = vx * 0.5, vy * 0.5
             else:
@@ -223,7 +225,7 @@ class Navigator:
         self.say("go_to timed out")
         return False
 
-    def back_off(self, distance=1.0, timeout=12.0):
+    def back_off(self, distance=0.6, timeout=8.0):
         """Reverse out the way the robot came: steer the rear along its own recent path."""
         hist = np.array([(x, y) for _, x, y, _ in self.log.path[::-1]])
         if len(hist) < 2:
@@ -249,7 +251,7 @@ class Navigator:
         t0 = self.sim.time
         while self.sim.time - t0 < timeout:
             st = self.sim.state()
-            wz, done = turn_towards(st, target_xy)
+            wz, done = turn_towards(st, target_xy, w_max=self.limits.wz)
             if done:
                 self.tick(0, 0, 0)
                 return True

@@ -23,9 +23,9 @@ camera:
   lidar_splat_px: 8            # LiDAR points projected into the image fill this many pixels around them (at 960 px)
 
 limits:                        # navigation/velocity.py NAV_LIMITS apply first; these cap them further
-  vx: 0.25
-  vy: 0.12
-  wz: 0.45
+  vx: 0.40                     # 2026-12-02: raised from 0.25 / 0.12 / 0.45 for shorter missions; the guard's
+  vy: 0.18                     # stopping distance grows with speed (gap 10 cm + 0.4 s x speed)
+  wz: 0.70
 
 # Stain detection for RED VINYL marks on the floor (measured 2026-12-02 with scripts/calibrate_camera.py):
 #  * the sim-trained stain U-Net does not see the vinyl at all -> colour rules (stain_model: null);

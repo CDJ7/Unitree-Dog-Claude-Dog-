@@ -46,7 +46,8 @@ class VerifyConfig:
     viewpoint_bin_m: float = 0.5       # viewpoints closer than this (and within 30 deg) are the same one
     revisit_views: int = 2
     revisit_frames: int = 6            # photos per view
-    revisit_match_m: float = 0.40      # a detection within this of the candidate counts as seeing it
+    revisit_match_m: float = 0.40
+    revisit_match_frac: float = 0.25   # ... or this fraction of the camera's distance to it, if larger      # a detection within this of the candidate counts as seeing it
     turn_clear: float = 0.45           # revisit spots need this much room to turn on the spot (10 cm guard)
     confirm_ratio: float = 0.5
     max_revisits: int = 25
@@ -121,6 +122,7 @@ class EvidenceLog:
         self.phase = "explore"
         self.frame_jpeg_every_s = frame_jpeg_every_s
         self.mark = mark                # what one mark looks like: every sighting gets a similarity score
+        self.tracker = None             # analysis/tracks.Tracker: object-level association (set by the mission)
         self._last_jpeg = -1e9
 
     def record(self, frame, stains, robot_xy=None):
@@ -151,6 +153,8 @@ class EvidenceLog:
             if self.mark:
                 s.sim = similarity(s, self.mark)
             self.sightings.append(s)
+            if self.tracker is not None:
+                self.tracker.add(k, s.xyz, s.cam_xy, s.sim, payload=s)
             out.append(s)
         if frame.t - self._last_jpeg >= self.frame_jpeg_every_s:          # annotated full frame, throttled
             self._last_jpeg = frame.t
@@ -291,7 +295,19 @@ def passive_evidence(log, grid, cfg=None):
     cfg = cfg or VerifyConfig()
     explore = [s for s in log.sightings if s.phase == "explore"]
     cands = []
-    for k, (c, g) in enumerate(cluster(explore, cfg.cluster_radius)):
+    tracker = getattr(log, "tracker", None)
+    if tracker is not None:                    # object-level tracks (analysis/tracks.py): close photos decide
+        tracker.merge()
+        groups, up_close = [], {}
+        for t in tracker.tracks:
+            g = [m[5] for m in t.members if isinstance(m[5], Sighting)]
+            if g:
+                z = float(np.mean([s.xyz[2] for s in g]))
+                groups.append((np.array([t.xy[0], t.xy[1], z]), g))
+                up_close[id(g[0])] = t.confirmed
+    else:
+        groups, up_close = cluster(explore, cfg.cluster_radius), {}
+    for k, (c, g) in enumerate(groups):
         cand = Candidate(f"C{k}", c, g)
         surf = [s.surface for s in g]
         cand.surface = max(set(surf), key=surf.count)
@@ -302,7 +318,9 @@ def passive_evidence(log, grid, cfg=None):
         cand.in_view = len(seen | frames)          # a detection means it was in view, whatever the map says
         cand.ratio = cand.frames / max(cand.in_view, 1)
         describe_looks(cand, g)
-        if cand.similarity is not None and cand.similarity < cfg.reject_below:
+        if up_close.get(id(g[0])):
+            cand.passive = "confirmed up close"
+        elif cand.similarity is not None and cand.similarity < cfg.reject_below:
             cand.passive = f"not a mark: unlike the vinyl (similarity {cand.similarity:.2f}; {looks(cand)})"
         elif cand.frames >= cfg.strong_frames and cand.viewpoints >= cfg.strong_viewpoints and \
                 cand.ratio >= cfg.strong_ratio and (cand.similarity is None or cand.similarity >= cfg.similar_min):
@@ -322,6 +340,13 @@ def passive_evidence(log, grid, cfg=None):
 
 
 # ---------------------------------------------------------------------- 3. revisit
+def match_radius(cfg, range_m):
+    """How far a revisit detection may land from the candidate and still be it: floor positions from one camera
+    get worse with range (a 0.5 deg tilt error moves a mark 2 m away by ~0.2 m) and odometry drifts between the
+    passes; run 20261202_175007 saw C1 ~0.5 m off at 2.25 m."""
+    return max(cfg.revisit_match_m, cfg.revisit_match_frac * float(range_m))
+
+
 def revisit(nav, det, log, cand, out_dir, cfg=None):
     """Drive back to 1-2 views of the candidate, face it, take photos. Returns a dict."""
     import cv2
@@ -365,7 +390,8 @@ def revisit(nav, det, log, cand, out_dir, cfg=None):
             uv, z = frame.project(cand.xyz)
             Hh, Ww = frame.rgb.shape[:2]
             visible = bool(z[0] > 0.2 and 0 <= uv[0, 0] < Ww and 0 <= uv[0, 1] < Hh)
-            hit = any(b.xyz is not None and np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= cfg.revisit_match_m and
+            match_r = match_radius(cfg, np.linalg.norm(cand.xyz[:2] - frame.T_world_cam[:2, 3]))
+            hit = any(b.xyz is not None and np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= match_r and
                       (not getattr(log, "mark", None) or similarity(b, log.mark) >= cfg.reject_below) for b in stains)
             res["photos_in_view"] += int(visible or hit)
             res["photos_detected"] += int(hit)
@@ -373,7 +399,7 @@ def revisit(nav, det, log, cand, out_dir, cfg=None):
             for b in stains:
                 x, y, w, h = b.bbox
                 cv2.rectangle(img, (x, y), (x + w, y + h), (0, 255, 0) if b.xyz is not None and
-                              np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= cfg.revisit_match_m else (0, 200, 255), 2)
+                              np.linalg.norm(b.xyz[:2] - cand.xyz[:2]) <= match_r else (0, 200, 255), 2)
             if visible:
                 cv2.drawMarker(img, (int(uv[0, 0]), int(uv[0, 1])), (255, 0, 255), cv2.MARKER_CROSS, 18, 2)
             name = f"evidence/{cand.id}/revisit_v{vk}_{i}.jpg"
@@ -410,11 +436,14 @@ def face(nav, target_xy, tries=3):
 
 
 def past_views(nav, cand, cfg):
-    """Up to revisit_views spots the dog stood on when it detected the candidate, clearest (largest) first,
+    """Up to revisit_views spots the dog stood on when it detected the candidate, nearest to 1 m from it first
+    (positions are least accurate far away: run 20261202_175007 revisited C1 from 2.25 m and missed it),
     at least 0.5 m or 30 deg apart, still free on the map. [(xy, dist, angle)] like standoff_views."""
     clear = nav.grid.obstacle_distance()
     out = []
-    for s in sorted(cand.sightings, key=lambda s: -s.area_cm2):
+    def closeness(s):
+        return abs(float(np.linalg.norm(cand.xyz[:2] - s.robot_xy)) - 1.0) if s.robot_xy is not None else 9.0
+    for s in sorted(cand.sightings, key=closeness):
         if s.robot_xy is None:
             continue
         r, c = nav.grid.to_cell(s.robot_xy)
@@ -456,6 +485,11 @@ def decide(cand, cfg=None):
     r = cand.revisit
     if cand.passive.startswith("not a mark"):
         cand.verdict, cand.reason = "rejected", cand.passive
+        return cand
+    if cand.passive == "confirmed up close":
+        cand.verdict = "confirmed"
+        cand.reason = (f"seen up close and vinyl-like in several photos from different viewpoints "
+                       f"({cand.frames} photos, similarity {cand.similarity if cand.similarity is None else round(cand.similarity, 2)})")
         return cand
     if r and r.get("photos_in_view", 0) > 0:
         ratio = r["photos_detected"] / r["photos_in_view"]

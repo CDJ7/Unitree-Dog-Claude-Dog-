@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Crime-dog mission on the REAL Go2 over Wi-Fi: map the room, collect points of interest, check them, reconstruct.
 
-    python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8          # a full run (up to ~30 min)
+    python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8          # a full run (up to 7 min)
+    python scripts/real_mission.py --ip 192.168.0.10 --phased              # the old three-phase run (~30 min)
     python scripts/real_mission.py --ip 192.168.0.10 --dry-run             # connect + sense only, never moves
 
+Default: ONE decision loop (navigation/mission_policy.py): at every step the distilled policy picks a frontier, a
+camera viewpoint, a close look at a promising stain track, or stop; stain photos are associated into tracks
+(analysis/tracks.py) and a track seen up close and vinyl-like from several viewpoints is confirmed on the way past.
+--phased runs the old pipeline below.
 Phases (same pipeline as scripts/crime_mission.py in the sim, with real/go2_session.py in place of the simulator):
   1. explore  - frontier exploration with the LiDAR (navigation/), paths planned around obstacles, until no
                 reachable unknown space is left (or --explore seconds);
@@ -69,8 +74,14 @@ def main():
     ap.add_argument("--extent", nargs=2, type=float, default=(8.0, 8.0), metavar=("W", "H"),
                     help="map size in metres, centred on the start: make it bigger than the room (frontiers "
                          "outside are never visited, so it also keeps the dog in)")
-    ap.add_argument("--explore", type=float, default=900.0, help="max seconds of frontier exploration")
-    ap.add_argument("--patrol", type=float, default=600.0, help="max seconds of camera patrol")
+    ap.add_argument("--policy", default=None,
+                    help="decision policy: a distilled policy (.pt, default weights/mission_policy.pt if present) or "
+                         "'heuristic' (navigation/mission_policy.py)")
+    ap.add_argument("--mission", type=float, default=420.0, help="max seconds for the whole mission (single loop)")
+    ap.add_argument("--phased", action="store_true",
+                    help="the old mission instead: explore, then camera patrol, then revisit every candidate")
+    ap.add_argument("--explore", type=float, default=900.0, help="--phased: max seconds of frontier exploration")
+    ap.add_argument("--patrol", type=float, default=600.0, help="--phased: max seconds of camera patrol")
     ap.add_argument("--verify", type=float, default=420.0,
                     help="max seconds revisiting stain candidates (0 = score them from the run's photos only)")
     ap.add_argument("--every", type=float, default=0.5, help="detect POIs every this many seconds")
@@ -118,6 +129,9 @@ def main():
     pmap = POIMap()
     vcfg = VerifyConfig(**cfg.get("verify", {}))
     evidence = EvidenceLog(out, mark=vcfg.mark)
+    from analysis.tracks import Tracker
+    tracker = evidence.tracker = Tracker()       # object-level association of every stain photo
+    decisions = []
     phase = "start"
     t_start = time.monotonic()
     try:
@@ -162,8 +176,11 @@ def main():
         safety = SafetyLayer(SafetyConfig(half_length=max(g["body_front_m"], g["body_rear_m"]),
                                           half_width=g["body_half_width_m"], corridor_margin=0.0,
                                           stop_dist=g["gap_m"] + 0.02, slow_dist=g["gap_m"] + 0.35))
+        from navigation.velocity import SpeedLimits
+        lim = cfg["limits"]
         nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook], safety=safety,
-                        tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01, holonomic=True)
+                        tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01, holonomic=True,
+                        limits=SpeedLimits(vx=lim["vx"], vy=lim["vy"], wz=lim["wz"]))
         cov = cfg.get("coverage", {})
         if cov:                                  # the real camera's FOV, and how near the vinyl must be to be seen
             from navigation.coverage import CameraCoverage
@@ -175,16 +192,26 @@ def main():
             nav.driver = LearnedDriver(a.driver[4:], det.device or "cpu",
                                        lambda: np.array([(*p.xy, 0.15) for p in pmap.stains("floor") if p.n_obs >= 3]
                                                         ).reshape(-1, 3))
-        phase = "explore"
-        log.info("Exploring (SPACE = stop)")
-        nav.explore(max_time=a.explore)
-        if a.patrol > 0:
-            phase = "patrol"
-            log.info("Room mapped. Camera patrol (SPACE = stop)")
-            nav.patrol(max_time=a.patrol, max_viewpoints=cfg.get("coverage", {}).get("max_viewpoints", 25))
-        phase = "verify"
-        log.info("Checking every stain candidate (SPACE = stop)")
-        cands = verify(nav, det, evidence, out, cfg=vcfg, max_time=a.verify, active=a.verify > 0)
+        if a.phased:
+            phase = "explore"
+            log.info("Exploring (SPACE = stop)")
+            nav.explore(max_time=a.explore)
+            if a.patrol > 0:
+                phase = "patrol"
+                log.info("Room mapped. Camera patrol (SPACE = stop)")
+                nav.patrol(max_time=a.patrol, max_viewpoints=cfg.get("coverage", {}).get("max_viewpoints", 25))
+            phase = "verify"
+            log.info("Checking every stain candidate (SPACE = stop)")
+            cands = verify(nav, det, evidence, out, cfg=vcfg, max_time=a.verify, active=a.verify > 0)
+        else:
+            from navigation.mission_policy import load_policy, run_mission
+            spec = a.policy or (str(ROOT / "weights/mission_policy.pt")
+                                if (ROOT / "weights/mission_policy.pt").exists() else "heuristic")
+            policy = load_policy(spec)
+            phase = "mission"
+            log.info("Mission (one decision loop, policy %s, up to %.0f s; SPACE = stop)", Path(spec).name, a.mission)
+            decisions = run_mission(nav, tracker, policy, max_time=a.mission)
+            cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
         phase = "done"
     except Abort:
         log.warning("EMERGENCY STOP during %s: mission aborted by SPACE/ESC", phase)
@@ -208,7 +235,7 @@ def main():
         rec = finish(nav, det, pmap, evidence, windows, cands, out,
                      "Real Go2: verified points of interest and reconstructed crime path",
                      extra={"ended_in_phase": phase, "minutes": round((time.monotonic() - t_start) / 60, 1),
-                            "camera": hook.stats() if hook else None})
+                            "camera": hook.stats() if hook else None, "decisions": decisions})
         print()
         for c in cands:
             print(f"  {c.id:4s} {c.verdict:11s} at ({c.xyz[0]:5.2f}, {c.xyz[1]:5.2f}) m  {c.frames:3d} photos / "

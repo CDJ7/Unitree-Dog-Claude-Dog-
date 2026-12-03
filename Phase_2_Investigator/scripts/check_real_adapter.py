@@ -107,6 +107,9 @@ def main():
     ap.add_argument("--verify", type=float, default=-1,
                     help="also run the real mission's evidence log + window map + stain verification, revisiting "
                          "candidates for up to this many sim seconds (0 = photos only; default: off)")
+    ap.add_argument("--loop", action="store_true",
+                    help="with --verify 0: the single decision loop (navigation/mission_policy.py) for up to --explore s")
+    ap.add_argument("--policy", default="heuristic", help="with --loop: 'heuristic' or a distilled policy .pt")
     a = ap.parse_args()
     sim, gt = session_from_args(a)
     _late_imports()
@@ -153,16 +156,25 @@ def run_verified(a, sim, gt, sess, det, pmap):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     evidence = EvidenceLog(out)
-    nav = Navigator(sess)
+    from analysis.tracks import Tracker
+    tracker = evidence.tracker = Tracker()
+    nav = Navigator(sess, holonomic=a.loop)
     windows = WindowMap(nav.grid)
     hook = EvidenceHook(det, pmap, evidence, windows, 0.5, out)
     nav.on_tick.append(hook)
-    t0 = time.time()
-    nav.explore(max_time=a.explore)
-    if a.patrol > 0:
-        nav.patrol(max_time=a.patrol)
-    cands = verify(nav, det, evidence, out, max_time=a.verify, active=a.verify > 0)
-    res = {"wall_time_s": round(time.time() - t0, 1), "camera": hook.stats()}
+    t0, ts0 = time.time(), nav.sim.time
+    decisions = []
+    if a.loop:                               # the single decision loop (navigation/mission_policy.py)
+        from navigation.mission_policy import load_policy, run_mission
+        decisions = run_mission(nav, tracker, load_policy(a.policy), max_time=a.explore)
+        cands = verify(nav, det, evidence, out, active=False)
+    else:
+        nav.explore(max_time=a.explore)
+        if a.patrol > 0:
+            nav.patrol(max_time=a.patrol)
+        cands = verify(nav, det, evidence, out, max_time=a.verify, active=a.verify > 0)
+    res = {"wall_time_s": round(time.time() - t0, 1), "mission_s": round(nav.sim.time - ts0, 1),
+           "camera": hook.stats(), "decisions": decisions}
     if gt:                                   # how many candidates sit on a real stain cluster?
         cl = [np.asarray(c["center"], float) for c in gt.get("clusters", [])]
         res["candidates_vs_truth"] = [
@@ -173,7 +185,8 @@ def run_verified(a, sim, gt, sess, det, pmap):
                  extra=res)
     print(json.dumps({"verdicts": {v: sum(c.verdict == v for c in cands) for v in
                                    ("confirmed", "probable", "unconfirmed", "rejected")},
-                      "camera": hook.stats(), "wall_time_s": res["wall_time_s"]}))
+                      "camera": hook.stats(), "wall_time_s": res["wall_time_s"], "mission_s": res["mission_s"],
+                      "collisions": len(nav.log.collisions)}))
     for r in res.get("candidates_vs_truth", []):
         print(r)
     print(rec.summary()[0] if rec.attack else "no reconstruction", "|", out)
