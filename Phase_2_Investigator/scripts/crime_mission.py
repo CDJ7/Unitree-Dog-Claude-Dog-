@@ -53,19 +53,35 @@ class POIHook:
         self.frames += 1
 
 
-def draw(nav, gt, pmap, rec, path, title):
+def draw(nav, gt, pmap, rec, path, title, windows=None, candidates=None):
+    """candidates: analysis/verify.py results (drawn with their verdicts instead of pmap's stains);
+    windows: navigation/windows.py WindowMap (window cells in blue)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(11, 8))
     plot_map(nav, None, title=title, ax=ax)
-    for p in pmap.stains():
+    if windows is not None:
+        w = nav.grid.to_xy(*np.nonzero(windows.window_cells()))
+        if len(w):
+            ax.plot(w[:, 0], w[:, 1], "s", color="tab:blue", ms=3, label="window / glass (camera)")
+    style = {"confirmed": ("o", "red", "red"), "probable": ("o", "red", "none"),
+             "unconfirmed": ("o", "orange", "none"), "rejected": ("x", "gray", "gray")}
+    for v in ("rejected", "unconfirmed", "probable", "confirmed"):
+        cs = [c for c in candidates or [] if c.verdict == v]
+        for i, c in enumerate(cs):
+            m, col, face = style[v]
+            ax.plot(*c.xyz[:2], m, color=col, mfc=face, ms=9, mew=2, label=f"stain: {v}" if i == 0 else None)
+            if v != "rejected":
+                ax.annotate(f"{c.id} ({c.frames})", c.xyz[:2], fontsize=7, color=col, xytext=(4, -9),
+                            textcoords="offset points")
+    for p in ([] if candidates is not None else pmap.stains()):
         ax.plot(*p.xy, "o", ms=3 + min(p.size, 80) ** 0.5, mfc="none",
                 color={"wall": "red", "floor": "darkred", "furniture": "orangered"}.get(p.surface, "gray"))
     for p in pmap.objects():
         ax.plot(*p.xy, "D", color="tab:cyan", ms=6)
         ax.annotate(p.label, p.xy, fontsize=7, color="teal", xytext=(3, 3), textcoords="offset points")
-    if rec.attack:
+    if rec is not None and rec.attack:
         if rec.trail:
             t = np.array([rec.attack.xy] + rec.trail)
             ax.plot(t[:, 0], t[:, 1], ":", color="black", lw=1.5, label="trail")

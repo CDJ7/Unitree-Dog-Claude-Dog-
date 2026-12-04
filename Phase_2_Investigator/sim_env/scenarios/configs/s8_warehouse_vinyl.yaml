@@ -1,0 +1,21 @@
+# Scenario 8: warehouse (racked storage bay, lab, site office). Red vinyl / tape pieces in the aisles, lab and
+# office; red equipment that is not vinyl (toolbox, bucket, extinguisher, tape roll).
+id: s8_warehouse_vinyl
+title: "Warehouse: red vinyl in the rack aisles, lab and site office, red equipment"
+seed: 808
+environment: csi_warehouse
+spawn: [1.2, 0.9, 1.5708]
+events: []
+marks:
+  - {id: v1, room: storage bay, surface: floor, center: [2.5, 3.4], size: [0.09, 0.09]}
+  - {id: v2, room: storage bay, surface: floor, center: [4.0, 5.6], size: [0.30, 0.05], yaw_deg: 0}
+  - {id: v3, room: storage bay, surface: wall, center: [0.05, 3.4, 0.25], normal: [1, 0, 0], size: [0.09, 0.09]}
+  - {id: v4, room: storage bay, surface: floor, center: [6.0, 4.5], size: [0.09, 0.09], yaw_deg: 25}
+  - {id: v5, room: lab, surface: floor, center: [9.0, 1.6], size: [0.09, 0.09]}
+  - {id: v6, room: lab, surface: wall, center: [11.95, 4.5, 0.30], normal: [-1, 0, 0], size: [0.09, 0.09]}
+  - {id: v7, room: site office, surface: floor, center: [10.0, 7.0], size: [0.30, 0.05], yaw_deg: 45}
+distractors:
+  - {id: red_toolbox, kind: box, center: [6.0, 2.6], size: [0.50, 0.25, 0.25], color: [0.78, 0.06, 0.06]}
+  - {id: red_bucket, kind: bin, center: [10.6, 4.4], radius: 0.15, height: 0.30, color: [0.75, 0.07, 0.08]}
+  - {id: fire_extinguisher, kind: cylinder, center: [7.7, 6.4], radius: 0.08, height: 0.50, color: [0.80, 0.05, 0.06]}
+  - {id: red_tape_roll, kind: cylinder, center: [10.0, 0.4], z: auto, radius: 0.05, height: 0.05, color: [0.80, 0.06, 0.08]}

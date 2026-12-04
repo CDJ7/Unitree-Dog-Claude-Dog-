@@ -99,7 +99,10 @@ def test_ground_truth_scenarios_within_1_5_m(f):
     """With perfect detection (ground-truth clusters) the attack spot is within 0.6 m and the best final
     hypothesis within 1.5 m on the five hand-made scenarios (regression guard; random scenes are the real test)."""
     gt = json.load(open(f))
-    v = [m for m in gt["mannequins"] if m.get("role") == "victim"][0]
+    v = [m for m in gt["mannequins"] if m.get("role") == "victim"]
+    if not v:
+        pytest.skip("no victim: a red-vinyl scenario (6-8), nothing to reconstruct")
+    v = v[0]
     rec = reconstruct(POIMap.from_ground_truth(gt))
     assert dist_xy(rec.attack.xy, v.get("event_position") or v["position"]) < 0.6
     assert min(dist_xy(h.xy, v["position"]) for h in rec.finals) < 1.5

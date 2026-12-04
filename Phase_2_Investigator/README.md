@@ -42,6 +42,7 @@ Video: [`sim_r1854_map_building.mp4`](docs/media/stage_r/sim_r1854_map_building.
 | **Stage C** stain detector | CPU only: precision **0.919**, recall **0.973**; 4.8 % of same-red distractors flagged | [section 7.1](#71-stain-detector-c2) |
 | **Stage C** keep-out | Floor stains walked over in scenario 1: **24/84** with keep-out, 56/84 without | [section 7.3](#73-keep-out-c4) |
 | **Stage C** full mission | 0 of 15 distractors flagged, 0 collisions; mechanism right in **5/5** analysed groups; area of origin **0.40–0.68 m** from the truth | [section 7.5](#75-the-full-mission-on-all-five-scenarios) |
+| **Crime-dog mission** (red vinyl) | Distilled mission policy: **2.2 min** vs 3.7 min for explore -> patrol -> revisit, same share of pieces confirmed (200 held-out missions). Three multi-room buildings: **19/23** pieces confirmed (wall pieces 5/7, floor 14/16), 0 false confirmations, 0 collisions, 4.5-10 min | [Crime-dog mapping](#crime-dog-mapping-points-of-interest-and-the-crime-path) |
 
 ---
 
@@ -236,8 +237,15 @@ The generator is in `sim_env/spatter/`.
 | 3 | `s3_bedroom_fall` | house 186 bedroom (north-east) | low impact (head on nightstand), drip, hand smear on the wall | none (fall) | 158 | 6 |
 | 4 | `s4_bedroom_castoff` | house 186 bedroom (desk) | stab: small impact on the south wall, two overhead cast-off swings onto the bed | edged (knife) | 313 | 19 |
 | 5 | `s5_simple_room_bat` | `csi_simple_room` (our package) | impact on the south wall, drag smear on the floor, drip trail from the bat | blunt (bat) | 470 | 7 |
+| 6 | `s6_apartment_vinyl` | `csi_apartment` (10 x 7 m, 5 rooms) | 8 red vinyl / tape pieces on floors and walls, 5 red objects | - | - | 8 |
+| 7 | `s7_office_vinyl` | `csi_office` (14 x 8 m, corridor + 6 rooms) | 8 red vinyl / tape pieces, 5 red office objects | - | - | 8 |
+| 8 | `s8_warehouse_vinyl` | `csi_warehouse` (12 x 9 m, rack aisles, lab, office) | 7 red vinyl / tape pieces, 4 red pieces of equipment | - | - | 7 |
 
-Every scenario also has mannequins (capsule figures; the victim in its final posture), obstacles in the
+Scenarios 6-8 match the crime-dog mission's real tests: the points of interest are red vinyl / tape pieces
+(9 x 9 cm and 30 x 5 cm), not spatter, and there are no mannequins
+([Multi-room buildings](#multi-room-buildings-scenarios-6-8)).
+
+Scenarios 1-5 also have mannequins (capsule figures; the victim in its final posture), obstacles in the
 robot's path, and **3 red distractors** (a towel, mug, cushion or book) that are not blood.
 `--random SEED` makes seeded random scenarios in any of the three environments. The configurations are in
 `sim_env/scenarios/configs/`; `sim_env/scenarios/analytic/` holds four older analytic scenarios used by
@@ -473,6 +481,99 @@ Details, commands, results and limitations: [docs/crime_mapping.md](docs/crime_m
 python scripts/crime_mission.py --scenario 5        # outputs/mission/s5_simple_room_bat/map.png
 ```
 
+**Update (3 Dec 2026):** the points of interest on the real tests are red vinyl / tape pieces. The mission is
+now one decision loop (explore a frontier, look from a camera viewpoint, check a likely piece up close, or stop)
+with a policy distilled in a whole-mission simulator: on 200 held-out missions it takes **2.2 min** against
+3.7 min for explore -> patrol -> revisit and confirms the same share of pieces (58.5 % vs 59.5 %), with fewer
+false confirmations (0.46 vs 0.53 per mission). Method and table: [navigation/README.md](navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl);
+results file: `docs/media/mission_policy/`.
+
+### Multi-room buildings (scenarios 6-8)
+
+Three generated buildings (`sim_env/buildings.py`), each several rooms joined by 1 m doorways, with red vinyl /
+tape pieces (9 x 9 cm, 30 x 5 cm) on floors and walls in the rooms, as on the real tests, plus red objects that
+are not vinyl (a bath mat, toy box, extinguisher, toolbox, bucket, mugs, books):
+
+![The three buildings](docs/media/buildings_overview.jpg)
+
+```bash
+python scripts/building_missions.py --jobs 3           # all three, 3 at a time (~20 min): outputs/buildings/
+python scripts/building_missions.py --scenario 7       # one building
+python scripts/building_missions.py --scenario 7 --video 7   # + mission.mp4 of the run (~3 min on 2 threads)
+./scripts/run_sim.sh --scenario 6 --mode sensors       # drive around one yourself
+```
+
+Each run is the **real dog's code path** against the simulator (as `scripts/check_real_adapter.py`): the 10 cm
+guard, the dog's footprint and speeds, the red-vinyl detector, the object tracks and the single decision loop
+with the distilled mission policy (`weights/mission_policy.pt`), then the photo-only verification. Outputs per
+building in `outputs/buildings/<scenario>/`:
+
+- `lidar_map.ply`: a **3-D LiDAR map** of the building (every LiDAR point, 5 cm voxels, coloured by height; opens
+  in CloudCompare / MeshLab / Open3D), and `lidar_map_3d.png` with the points of interest and the true pieces;
+- `map.png`, `report.html`, `pois.json`: the mission's 2-D map, report and verified points of interest;
+- `mission.mp4` (with `--video`): the mission as a video, then the result maps (below);
+- `result.json`: per piece, per room, false confirmations, map coverage, timing; `outputs/buildings/summary.md`
+  across the buildings.
+
+Results (2026-12-03, after the wall-piece fixes; one run each, 10 min limit; `docs/media/buildings/summary.json`,
+per building `*_result.json`):
+
+| Building | Vinyl confirmed | Wall pieces | False confirmed | Floor mapped | Mission | Collisions |
+|---|---|---|---|---|---|---|
+| Apartment (10 x 7 m, 5 rooms) | **8/8** | 3/3 | 0 | 98 % | 8.0 min | 0 |
+| Office floor (14 x 8 m, corridor + 6 rooms) | 5/8 | 0/2 | 0 | 83 % | 4.5 min | 0 |
+| Warehouse (12 x 9 m, rack aisles, lab, office) | 6/7 | 2/2 | 0 | 98 % | 10.0 min (limit) | 0 |
+
+**Wall pieces: 5 of 7 confirmed** (before the fixes: 0 of 7), placed within 4-6 cm. **Floor pieces: 14 of 16
+confirmed**, within 0-2 cm. The two missed wall pieces and one missed floor piece are in office rooms the dog did
+not go into (the meeting room behind its table, office 2; the store room is too cluttered to turn in): the policy
+stopped with frontiers left once the camera had seen 70 % of the mapped floor. The other missed floor piece (the
+warehouse site office) was seen twice from far away and not checked before the 10 min limit. The earlier run, before the
+fixes: 14/16 floor + 1 probable, 0/7 wall, 3.7-5.6 min (`docs/media/buildings/before_wall_fix/`).
+
+Why the wall pieces were missed, and the fixes (`docs/crime_mapping.md`, *Wall pieces*): the camera's depth for a
+wall came only from LiDAR points, and low on a wall near the dog there are none, so a piece 25-30 cm up got no
+position or was projected onto the floor behind the wall. Walls now take their depth from the occupancy map. That
+brought in false detections through doorways and past furniture edges, so the map is not trusted beside a
+depth jump, a blob in front of a much farther background counts as cut off, and an object that is unlike the vinyl
+over all its photos is never confirmed. Check spots must see the piece (line of sight on the map).
+
+| Apartment | Office | Warehouse |
+|---|---|---|
+| ![](docs/media/buildings_s6_lidar3d.png) | ![](docs/media/buildings_s7_lidar3d.png) | ![](docs/media/buildings_s8_lidar3d.png) |
+| ![](docs/media/buildings_s6_map.png) | ![](docs/media/buildings_s7_map.png) | ![](docs/media/buildings_s8_map.png) |
+
+#### The office mission on video
+
+The whole office mission (4.5 min of simulated time; the 2-D map and the 3-D LiDAR map are held for 4 s each at the
+end): **[`docs/media/buildings_s7_office_mission.mp4`](docs/media/buildings_s7_office_mission.mp4)** (1152 x 600,
+59 s, 5 MB). Below it is sped up (2 s of sim per frame):
+
+![The office mission, sped up](docs/media/buildings_s7_office_mission.gif)
+
+*Left: the dog from above (the buildings have no ceiling; north up). Right, top: the dog's front camera. Right,
+bottom: its live map: grey = not yet mapped, white = free, light green = floor the camera has seen, black =
+walls; the dog (black dot and heading), its path, its current goal (purple x), the red objects it is tracking
+(orange = seen, green = the tracker confirmed it as vinyl-like) and the true vinyl positions (blue rings, for
+the viewer only; the dog does not know them). The header shows the sim time, the path length, the tracker's
+count and the decision it is carrying out. The tracker's count is before the photo-only verification, which
+decides the final result.*
+
+![Four moments of the office mission](docs/media/buildings_s7_office_mission_stills.jpg)
+
+*At 22 s it turns to look at an unseen surface; at 99 s it goes to check a likely piece in a side office; at 180 s and
+262 s it explores the corridor's last frontiers before stopping.*
+
+The run with the video is the same run as the table above: rendering does not change the run (same 25 decisions,
+74.2 m, 5/8 confirmed, 0 false, 4.49 min; `docs/media/buildings/video_run_s7_office_vinyl_result.json`). Making the
+GIF and stills from a video: `python scripts/media/video_to_readme.py <mission.mp4> <out.gif> <out_stills.jpg>`.
+
+Sim-specific settings (`sim_env/config/vinyl_sim.yaml`): the simulator camera's own model (75.2 deg, 4:3; the
+real dog's is 86.5 deg, 16:9) and its own vinyl calibration (how this camera measures a 9 cm piece); the real dog
+keeps `real/real_go2.yaml`'s. The policy, tracker, guard and
+navigation are the real dog's.
+
+
 ## Results so far
 
 See `evaluation/results/` (graphs + JSON) and the table in
@@ -506,11 +607,12 @@ Analysis:
 
 | Folder | Contents |
 |---|---|
-| `sim_env/` | Runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment package (`scene_packages/`) |
-| `navigation/` | Velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer (`Navigator`), inspect, close-up tour |
+| `sim_env/` | Runtime (`SimSession`), interfaces, scenarios (`configs/`, `analytic/`, `random_sim.py`), spatter physics, scene building, playback, recorder, our environment packages (`scene_packages/`: the simple room and the 3 buildings from `buildings.py`) |
+| `navigation/` | Velocity interface, teleop, occupancy grid, planner, frontiers, camera coverage, safety layer, explorer (`Navigator`), inspect, close-up tour; `mission_policy.py` (the crime-dog decision loop) and `rl/` (mission environment, distillation) |
 | `mapping/` | Zone map, mapper, relocalisation, scoring, evidence map; `config/house185_zones.yaml` (true zone polygons for scoring) |
 | `perception/` | Zone classifier wrapper, stain detector, `models/*.pkl` (committed) |
-| `analysis/` | BPA maths (`bpa/`), mechanism classifier (`classifier/`), close-up measurement, scene report |
+| `analysis/` | BPA maths (`bpa/`), mechanism classifier (`classifier/`), close-up measurement, scene report; crime-dog POI map, crime path, stain verification, object tracks (`tracks.py`), 3-D LiDAR map (`lidar_map.py`) |
+| `real/` | The crime-dog mission on the real Go2 over Wi-Fi (`go2_session.py`, `real_go2.yaml`, shared mission steps) |
 | `real_robot/` | `RealGo2Session`, `Go2Link`, `SimLink`; the real-dog README and the data-collection plan |
 | `scripts/` | `run_sim.sh` and Stage A tools; `real_check`, `record_frames`, `record_zones`, `import_room_map`, `map_zones`, `goto_zone` (Stage R); `investigate`, `reanalyse` (Stage C) |
 | `training/` | COCO dataset builder, stain detector and mechanism classifier training, new-room zone retraining (`train_room_zones.py`) |

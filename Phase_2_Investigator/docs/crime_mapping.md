@@ -119,9 +119,48 @@ cp runs/td7_goal/best_td7.pt weights/td7_driver.pt                     # use it 
 
 # real dog (Wi-Fi, dog standing, someone ready to press SPACE; run in your own terminal)
 python scripts/check_real_adapter.py --scenario 5                       # real code path on the sim first
+python scripts/check_real_adapter.py --random 201 --explore 200 --patrol 120 --verify 240   # + verification
 python scripts/real_mission.py --ip 192.168.0.10 --dry-run              # senses only, never moves
-python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --patrol 180
+python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8           # full run: explore, patrol, verify
 ```
+
+## Real-dog run: evidence photos, windows, verification
+
+A real run has three phases: **explore** (LiDAR frontiers, paths planned around obstacles, up to `--explore`
+900 s), **patrol** (camera viewpoints until every reachable floor / wall surface was in view, `--patrol` 600 s),
+**verify** (`--verify` 420 s). `--extent W H` (default 8 x 8 m, centred on the start) must be bigger than the
+room: free space reaching its edge ends exploration early (that is what stopped the 3 x 3 m test run after 20 s).
+
+* **Evidence** (`analysis/verify.py`): every stain sighting is saved (`sightings/`, crops; `frames/`, annotated
+  frames, 1 per s) with where the dog and camera were. Every processed frame's camera pose is kept too.
+* **Verification**: sightings are clustered into candidates (one per mark). Each gets the number of frames it was
+  detected in, the number of frames it was *in view* (projected into the image, in range, not behind a wall), the
+  number of distinct viewpoints, and a rank by photo count. The dog then drives back to the 1-2 spots it saw
+  each candidate from most clearly (with room to turn), faces it, and takes 6 photos per view: detected in at
+  least half -> **confirmed**; in view but not detected -> **rejected**; not revisited -> **probable** (>= 6
+  frames, >= 2 viewpoints, hit ratio >= 0.3), **unconfirmed** (>= 3 frames) or **rejected**. Only confirmed +
+  probable stains go into the reconstruction. `report.html` shows every candidate with its photos and verdict.
+* **Windows** (`navigation/windows.py`): YOLO-World also looks for "window" / "glass door" (not POIs). Rays
+  through each detection's columns find the wall under it on the LiDAR map (labelled window); floor-length glass
+  the LiDAR saw through becomes a virtual wall at the floor line, so the planner stops there. A cell needs
+  detections (confidence >= 0.4) from 3 viewpoints 0.5 m / 30 deg apart. On sim scene r201 it found the
+  bathroom window and labelled one interior wall wrongly (YOLO-World calls pictures / doorways windows sometimes).
+* **Long runs**: results are checkpointed every 30 s (`progress.json`, `pois.json`, `sightings.json`); a dropped
+  camera frame is skipped; no LiDAR for 5 s (Wi-Fi lost) stops the dog and ends the run with what it has; any
+  crash still writes the outputs.
+* **Camera calibration** (`scripts/calibrate_camera.py`, 2026-12-02): one 9 x 9 cm red vinyl piece at 9 measured
+  floor spots, lens 37 cm high: pitch -1.3 deg (level, not the guessed 10 deg down), horizontal FOV 86.5 deg. Floor
+  positions: median error 7.7 cm (the old values: 77 cm, which is why the first real map placed stains wrongly).
+  The fitted yaw (-5.2 deg) was the tape line being off the dog's heading, so yaw is 0.
+* **Red-vinyl detection** (`real/real_go2.yaml`, `detector`): the sim-trained stain U-Net does not see the vinyl,
+  so the real dog uses the colour rules, without the "vivid red = dyed object" rule (vinyl is vivid red), on a
+  960 x 540 frame (a 9 cm piece 2 m away is ~36 px; ~10 px, mostly glare, at 480 x 270), floor stains only (the
+  lab's other faint red regions are all above the floor) and within 2.5 m. Glossy vinyl reflects the ceiling
+  lights at grazing angles, so the patrol counts floor as seen only 0.75-1.5 m from the camera, and the
+  verification counts a mark as in view only within 1.8 m.
+* Sim check, r201 (faint drip droplets, much harder than red vinyl): 15 candidates; the 3 rejected without a
+  revisit were all ~4 m from any true stain; 4 confirmed on revisit, all within 0.45 m of a true cluster;
+  several were not revisited (time budget, or blocked by the bed).
 
 ## Limitations
 
@@ -130,8 +169,8 @@ python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --pa
 * **Everything learned is simulation-trained.** The stain U-Net has only seen simulated stains and rooms; on the
   real dog compare it with the colour rules (`POIDetectorConfig(stain_model=None)`) before trusting it. YOLO-World
   is a general model, but the sim's props are simple boxes, so its object scores here say little.
-* **Real dog: untested.** The camera's field of view and mount (`real/real_go2.yaml`) are estimates; floor-stain
-  positions depend on the camera height and pitch. Calibrate before trusting positions. The real session was run
+* **Real dog: one short run so far.** The camera is calibrated (above); the lens's barrel distortion is not
+  modelled (up to ~20 cm error at the image edges). The real session was run
   against the simulator (`check_real_adapter.py`: attack 0.79 m, 0 collisions on scene 5).
 * **Low obstacles** (~0.2 m boxes) are seen late by the simulated LiDAR (lowest ray 7 deg down), so the dog
   sometimes brushes one with a leg: 33 contact episodes in 5 of 20 tuning missions with pure pursuit, 3 in 2 of
@@ -140,3 +179,107 @@ python scripts/real_mission.py --ip 192.168.0.10 --extent 6 5 --explore 240 --pa
   are on the lab laptop; the commands above rebuild them (about 2.5 h in total).
 * The scenes come from one random generator: the rules were checked on held-out scenes, but all scenes share its
   assumptions (for example, a drip-trail victim sits against a wall).
+
+## One decision loop instead of explore -> patrol -> verify (2026-12-02)
+
+Run 20261202_175007 took 14.5 min: explore 3:15, camera patrol 3:28, verify 7:49, average speed 0.035 m/s, and the
+verify phase rejected the real tape (revisit photos 2-3.5 m away placed it 0.5-1.3 m off). The mission is now one
+loop (`navigation/mission_policy.py`, default in `scripts/real_mission.py`; `--phased` keeps the old run):
+
+* **Options** at every decision: up to 6 frontiers, 4 camera viewpoints (unseen floor / walls), 4 checks of
+  promising stain tracks (a spot 0.8-1.3 m from the track, facing it), or stop. Each is described by the same
+  12 option + 8 global features on the dog and in training.
+* **Tracks** (`analysis/tracks.py`, after go2-semantic-nav's object graph): every stain photo carries a position
+  sigma that grows with range (0.04 + 0.05 r + 0.04 r^2); it joins the compatible track or starts one; a track's
+  position is the inverse-variance mean, so close photos decide where a piece is. A track is **confirmed** when
+  >= 3 photos from >= 2 viewpoints within 1.6 m are vinyl-like (similarity >= 0.6): on the way past, no trip back.
+  On run 20261202_175007 it turns 73 candidates into 35 tracks and confirms 4 tape tracks from exploration alone.
+* **Policy**, distilled (`navigation/rl/distill_mission.py`) in a 2-D whole-mission environment
+  (`navigation/rl/mission_env.py`: sim floor maps + clutter, 3-7 tape pieces on floor/walls, 3-10 red distractors,
+  the dog's map/coverage/tracks built with the real code, detection and position-error model fitted to the real
+  runs). Teacher: tries every option in a copy of the world (privileged: true walls, tape, distractors) and
+  completes the mission with a base policy; student: MLP on observable features, cross-entropy to softmax(Q/2),
+  DAgger roll-ins. Score: 10 x tape confirmed - 8 x false confirmed - 15 x unmapped fraction - 2 x minutes.
+  Ideas from Co-NavGPT2 (a global planner choosing among described frontiers), TARE / Go2_planner_suite (value per
+  travel time over frontiers and viewpoints), go2-semantic-nav (object tracks, reachable stand-off goals).
+* **Less dead time**: 0.40 m/s forward, 0.18 side, 0.70 rad/s (was 0.25 / 0.12 / 0.45; the guard's stopping
+  distance grows with speed), stuck after 5 s (was 8), back off 0.6 m (was 1.0), walking backwards / sideways out
+  of tight spots (`PurePursuit.command_omni`).
+
+Distillation notes (2026-12-03): on the teacher's labels a random choice gives up 7.7 points per decision against
+the best option, the student 6.0. The teacher's 2-rollout values are noisy, so the student mostly learns to avoid
+bad options. Things that did not help: the CEM-tuned heuristic inside the teacher (v2: 17.8 / 18.0 / 16.6 against
+20.2), softer or sharper targets (tau 1 / 4), larger networks (3 x 128 overfits: 6.6-7.0). The 2 x 64 student
+(`weights/mission_policy.pt`) stays the default.
+
+## Multi-room buildings (2026-12-03)
+
+Three buildings generated from floor plans (`sim_env/buildings.py`: apartment 10 x 7 m / 5 rooms, office floor
+14 x 8 m / corridor + 6 rooms, warehouse 12 x 9 m / rack aisles + lab + office), scenarios 6-8 with 7-8 red
+vinyl / tape pieces each (floors and walls, every room) and 4-5 red objects that are not vinyl.
+`scripts/building_missions.py` runs the real dog's code path in each (guard, navigator, detector, tracker, the
+distilled policy) and writes a 3-D LiDAR map (`analysis/lidar_map.py`: every full-height LiDAR point in 5 cm
+voxels -> `lidar_map.ply` + a 3-D / top view with the points of interest). Results: README, *Multi-room
+buildings*. First run: floor pieces 14/16 + 1 probable, wall pieces 0/7, no false confirmations, 3.7-5.6 min
+(`docs/media/buildings/before_wall_fix/`). After the wall fixes below: 19/23 (wall 5/7, floor 14/16), no false
+confirmations, 4.5-10 min, no collisions.
+
+Fixed on the way (all apply to the real dog too):
+
+* **LiDAR free space through walls.** A scan bin without a return was free out to 8 m. The obstacle band
+  (body z -0.2..0.3 m) holds few voxels at range, and the simulated LiDAR fewer still, so the grid cleared free
+  space behind walls; the dog then chased frontier goals outside the building (5 min of a 10 min office run).
+  Now a bin without a return clears only 2 m (`lidar.no_return_free_m`).
+* **Stop rule.** LiDAR maps a room from its doorway, so the map looked finished while the camera had seen 30-40 %
+  of the floor; the policy stopped and every piece in the rooms it never looked into was missed (office 1,
+  office 2, meeting room). Stop is now offered only once the camera has seen 70 % of the floor and 50 % of the
+  surfaces, or nothing is left to look at (`mission.min_camera_*` in `real_go2.yaml`, `--min-camera`).
+  Without it: 11/23 pieces in 1.3-3.3 min (82-84 % mapped in two buildings;
+  `docs/media/buildings/ablation_no_stop_rule_summary.json`); with it 14/23 + 1 in 3.7-5.6 min (`before_wall_fix/summary.json`).
+  The two runs also differ in the cut-off-photo rule below, so this is not a clean comparison of the stop rule alone.
+* **Pieces cut off by the image edge.** Part of a 55 x 40 cm red bath mat looked vinyl-sized and was confirmed
+  twice. A track now needs one uncut, vinyl-like photo (up to 2.6 m) besides its close ones; up close a tape
+  strip almost always runs off the bottom of the frame, so cut-off close photos still count.
+* Simulator camera calibration of the mark model: `sim_env/config/vinyl_sim.yaml` (the real dog's is in
+  `real_go2.yaml`): with the real 41 px background window a piece 1 m away is wider than the window and is
+  measured hollow; the sim uses 101 px and its own size band (9 cm piece 17-56, strip 50-110, mat / toy box
+  280-920).
+
+### Wall pieces (2026-12-03)
+
+0 of 7 wall pieces were found in the first run. Each step below was found by looking at the photos and depth of
+the misses and false confirmations (runs `outputs/buildings_v3_*` to `_v13_*`; the final one is in `docs/media/buildings/`):
+
+* **No depth on walls.** The real session's camera depth is the floor plane plus LiDAR points splatted into the
+  image. Close to a wall the simulated LiDAR's lowest ray passes above a piece 25-30 cm up (the real voxel map is
+  sparse low down too), so the piece got the floor-plane depth: dropped, or put on the floor behind the wall.
+  `RealGo2Session._map_depth` now casts each pixel column through the occupancy grid (which `run_mission` hands to
+  the session) and gives pixels that meet the first wall at 0-0.6 m height (`camera.map_depth_z`) its depth. A floor
+  hit beyond that wall is never used. With this alone: wall pieces 6/7 found, but 4 false confirmations.
+* **Through doorways.** The scan's +-2 deg fill makes walls reach a few cm into door gaps, so a red bin far down
+  the corridor took a door frame's depth and looked vinyl-sized. Map depth is not trusted within 4 deg of a jump
+  of more than 0.4 m (`camera.map_depth_edge_deg`, `map_depth_jump_m`).
+* **Unlike the vinyl overall.** A bath mat, a toolbox and a toy box were confirmed from a few close photos of part
+  of them; over all their photos their similarity was 0.07-0.10 (every real piece: >= 0.62). A candidate below
+  `reject_below` (0.35) is now "not a mark" even if its track was confirmed.
+* **Slivers behind edges.** A blob much nearer than the depth on either side of it (x 1.4 and +0.5 m) is the visible
+  part of something behind an edge (a fire extinguisher behind a rack): it counts as cut off
+  (`analysis/verify.occluded`). Pixels with no depth beside it are no evidence.
+* **Simulator camera model.** The sim harness stretched the 4:3, 75 deg sim image to the dog's 16:9 frame and used
+  the dog's 86.5 deg model: directions were up to ~5 deg off near the image edges (positions 10-20 cm off, depth
+  on the wrong columns). `vinyl_sim.yaml` now gives the sim camera's own model; floor pieces are placed within
+  0-2 cm instead of 8-19 cm. Sim only; the real dog keeps its calibration.
+* **Checks that cannot see.** A wall piece in a narrow pocket between a desk and a shelf was seen 3 times but never
+  checked: its only check spot was within 0.5 m of a frontier goal the dog had just visited, and visited goals were
+  blacklisted for checks too (now only unreachable ones are); the check spot then chosen was behind the shelf
+  corner, so check spots now need a line of sight on the map, and may be up to 1.8 m away
+  (`OptionConfig.check_far`) when no closer spot has room to turn.
+
+Tried and not kept: a stricter surface-coverage stop rule (0.65): missions of 5-10 min and a false confirmation, no
+more pieces; not stopping while any frontier is left (`--explore-all`): 6-10 min, the office still not fully
+explored; 80 % floor coverage: no gain in the office, one false confirmation.
+
+Open: the office's meeting room (behind its table) and store room (too cluttered for the dog's 0.45 m turning room)
+are skipped; the policy stops with frontiers left; mission times grew to 4.5-10 min (the warehouse hit the 10 min
+limit); one run per building, and results vary between runs. The training environment (`navigation/rl/`) still
+uses the old check-spot blacklist; the distilled policy was not retrained.

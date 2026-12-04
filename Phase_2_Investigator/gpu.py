@@ -3,7 +3,7 @@
     from gpu import setup_gpu
     device = setup_gpu()                    # "cuda" if PyTorch sees the GPU, else "cpu"
     model.to(device)                        # any torch model
-    yolo.predict(img, device=device, half=device == "cuda")      # ultralytics: FP16 on the GPU
+    yolo.predict(img, device=device, quantize=16 if device == "cuda" else None)  # ultralytics: FP16 on the GPU
 
 What runs where:
   * YOLO-World object detection (perception/poi_detector.py): GPU, FP16.

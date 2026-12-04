@@ -145,12 +145,13 @@ class SafetyLayer:
         dy = np.maximum(np.abs(q[:, 1]) - cfg.half_width, 0)
         return float(np.min(np.hypot(dx, dy))) if len(q) else 9.0
 
-    def free_maneuver(self, state, desired_turn, map_points=None, horizon=0.8):
+    def free_maneuver(self, state, desired_turn, map_points=None, horizon=0.8, allowed=None):
         """(vx, vy, wz) for a short collision-free move that best frees the robot.
 
         Candidates: turns, arcs, straight and sideways steps. Each is scored by the
         body's clearance after the move, plus a bonus for turning toward
-        `desired_turn` (sign of the heading error). None if nothing is free."""
+        `desired_turn` (sign of the heading error). None if nothing is free. allowed: optional
+        (vx, vy, wz) -> bool, e.g. the real dog's LiDAR guard; candidates it would refuse are skipped."""
         p = self._points_robot(state, map_points)
         near = p[np.linalg.norm(p, axis=1) < 1.5]
         s = 1.0 if desired_turn >= 0 else -1.0
@@ -172,6 +173,8 @@ class SafetyLayer:
         for vx, vy, wz in cands:
             if self.motion_hits(near, vx, wz, horizon, vy=vy):
                 continue
+            if allowed is not None and not allowed(vx, vy, wz):
+                continue
             score = self._footprint_clearance(self._moved(near, vx, vy, wz, horizon)) + 0.05 * (wz * s > 0)
             ranked.append((score, (vx, vy, wz)))
         ranked.sort(key=lambda r: -r[0])
@@ -179,6 +182,18 @@ class SafetyLayer:
         choice = next((m for _, m in ranked if passes_filter(*m)), None)
         self.last, self.turn_blocked = saved
         return choice
+
+
+def densify(path, step=0.05):
+    """The path with points every `step` m along each segment."""
+    path = np.asarray(path, float).reshape(-1, 2)
+    if len(path) < 2:
+        return path
+    out = [path[:1]]
+    for a, b in zip(path[:-1], path[1:]):
+        n = max(int(np.ceil(np.linalg.norm(b - a) / step)), 1)
+        out.append(a + (b - a) * (np.arange(1, n + 1) / n)[:, None])
+    return np.vstack(out)
 
 
 class PurePursuit:
@@ -195,6 +210,7 @@ class PurePursuit:
         d_goal = np.linalg.norm(path[-1] - pos)
         if d_goal < self.goal_tol:
             return 0.0, 0.0, True
+        path = densify(path)            # simplified paths have vertices metres apart: "nearest vertex" can be behind
         i0 = int(np.argmin(np.linalg.norm(path - pos, axis=1)))
         ahead = path[i0:]
         dist = np.linalg.norm(ahead - pos, axis=1)
@@ -208,6 +224,30 @@ class PurePursuit:
         vx = self.v_max * max(0.2, np.cos(err)) * min(1.0, d_goal / 0.4 + 0.3)
         wz = float(np.clip(2.0 * err, -self.w_max, self.w_max))
         return float(vx), wz, False
+
+
+    def command_omni(self, state, path, vy_max=NAV_LIMITS.vy, v_back=NAV_LIMITS.vx / 2):
+        """(vx, vy, wz, done) for a robot that can walk sideways and backwards (the Go2).
+
+        Like command(), but when the path is far off the heading the robot does not only turn on the spot: it
+        walks towards the path's lookahead point in whatever body direction that is (backwards, sideways) while
+        turning to face it. If the turn is refused (a gap narrower than the turning circle), the walking still
+        goes through, so the robot backs / sidesteps out until it has room to turn."""
+        vx, wz, done = self.command(state, path)
+        if done or vx != 0.0:
+            return vx, 0.0, wz, done
+        pos = state.position[:2]
+        path = densify(path)
+        i0 = int(np.argmin(np.linalg.norm(path - pos, axis=1)))
+        ahead = path[i0:]
+        dist = np.linalg.norm(ahead - pos, axis=1)
+        far = np.flatnonzero(dist >= self.lookahead)
+        target = ahead[far[0]] if len(far) else path[-1]
+        dx, dy = target - pos
+        err = float((np.arctan2(dy, dx) - state.yaw + np.pi) % (2 * np.pi) - np.pi)
+        bx, by = np.cos(err), np.sin(err)                 # direction to the target in the body frame
+        k = min(vy_max / max(abs(by), 1e-6), v_back / max(-bx, 1e-6) if bx < 0 else self.v_max)
+        return float(k * bx), float(k * by), wz, False
 
 
 def turn_towards(state, target_xy, w_max=NAV_LIMITS.wz, tol=0.06):

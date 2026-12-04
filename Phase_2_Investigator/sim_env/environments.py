@@ -17,7 +17,10 @@ PACKAGES = HERE / "scene_packages"
 OVERLAY = HERE / "build" / "overlay"
 
 # Our packages: id -> label
-OUR_ENVIRONMENTS = {"csi_simple_room": "CSI simple room (6 x 5 m)"}
+OUR_ENVIRONMENTS = {"csi_simple_room": "CSI simple room (6 x 5 m)",
+                    "csi_apartment": "CSI apartment (10 x 7 m, 5 rooms)",
+                    "csi_office": "CSI office floor (14 x 8 m, corridor + 6 rooms)",
+                    "csi_warehouse": "CSI warehouse (12 x 9 m, storage bay + lab + office)"}
 
 
 def _link(target, link):

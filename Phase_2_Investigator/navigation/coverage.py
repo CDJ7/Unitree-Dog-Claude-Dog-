@@ -73,7 +73,7 @@ class CameraCoverage:
         return {"surfaces": round(float(f), 3), "floor": round(float(fl), 3)}
 
     def gain(self, xy, unseen):
-        rr, cc, floor_ok = self.visible(xy, None, max_range=2.5, n_rays=120)
+        rr, cc, floor_ok = self.visible(xy, None, max_range=min(2.5, self.max_range), n_rays=120)
         hit = unseen[rr, cc] & (self.grid.occupied()[rr, cc] | floor_ok)
         cells = np.unique(np.stack([rr[hit], cc[hit]], 1), axis=0) if hit.any() else np.zeros((0, 2), int)
         return cells

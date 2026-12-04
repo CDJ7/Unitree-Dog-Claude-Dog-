@@ -69,6 +69,7 @@ class LidarScan:
     points_lidar: np.ndarray       # float32 (M, 3), 3-D cloud in the LiDAR frame
     T_world_lidar: np.ndarray      # float64 (4, 4)
     frame_id: str = "mid360"
+    no_return_m: float | None = None   # a bin without a return is free only this far (None: to the map's range)
 
     @property
     def angles(self):

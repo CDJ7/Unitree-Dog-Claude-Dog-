@@ -49,6 +49,8 @@ PREFIX_MANNEQUIN = "mq_"
 PREFIX_PROP = "prop_"
 PREFIX_DISTRACTOR = "distractor_"
 PREFIX_STAIN = "stain_"
+PREFIX_MARK = "mark_"
+VINYL_RGB = (0.78, 0.04, 0.07)        # the red vinyl / tape pieces used as stand-ins on the real tests
 
 ASSETS = f"""
 <material name="csi_blood" rgba="{BLOOD_RGB[0]} {BLOOD_RGB[1]} {BLOOD_RGB[2]} 1" specular="0.35" shininess="0.6"/>
@@ -235,6 +237,57 @@ def stain_geoms(gt, tails=True, rng=None):
     return out
 
 
+# ----------------------------------------------------------- red vinyl / tape
+def resolve_marks(scn):
+    """The scenario's `marks` (red vinyl / tape pieces: the points of interest of the real tests) as dicts with a
+    3-D centre, unit normal and in-surface axis. Config: {id, surface: floor|wall, center: [x, y] or [x, y, z],
+    normal: [nx, ny, 0] (wall), size: [w, h] m, yaw_deg (floor), room}."""
+    out = []
+    for m in scn.get("marks") or []:
+        m = dict(m)
+        c = list(map(float, m["center"]))
+        if m.get("surface", "floor") == "floor":
+            n = np.array([0.0, 0.0, 1.0])
+            c = [c[0], c[1], 0.0]
+            yaw = np.radians(m.get("yaw_deg", 0.0))
+            axis = np.array([np.cos(yaw), np.sin(yaw), 0.0])
+        else:
+            n = np.asarray(m["normal"], float)
+            n /= np.linalg.norm(n)
+            axis = np.cross([0.0, 0.0, 1.0], n)
+            axis /= np.linalg.norm(axis)
+        m.update(center=c, normal=n.tolist(), axis=axis.tolist(), size=list(m.get("size", [0.09, 0.09])))
+        out.append(m)
+    return out
+
+
+def marks_xml(marks):
+    parts = []
+    for m in marks:
+        q, n = _frame(m["axis"], m["normal"])
+        lift = 0.0022 if m.get("surface", "floor") == "floor" else 0.0012       # above the floor finish
+        pos = np.asarray(m["center"]) + lift * n
+        rgb = m.get("color", VINYL_RGB)
+        mid, (w, h) = m["id"], m["size"]
+        parts.append(f'<geom name="{PREFIX_MARK}{mid}" type="box" pos="{_f(pos)}" quat="{_f(q)}" '
+                     f'size="{w / 2:.5g} {h / 2:.5g} 0.0007" rgba="{rgb[0]} {rgb[1]} {rgb[2]} 1" '
+                     f'group="1" contype="0" conaffinity="0"/>')
+    return "\n".join(parts)
+
+
+def mark_clusters(marks, start=0):
+    """Ground-truth clusters (inspection targets) for the marks, in the stain clusters' format."""
+    out = []
+    for i, m in enumerate(marks):
+        c = np.asarray(m["center"])
+        r = float(np.hypot(*m["size"]) / 2)
+        out.append({"id": f"c{start + i}", "surface_id": None, "surface_kind": m.get("surface", "floor"),
+                    "center": c.tolist(), "normal": m["normal"], "radius": r,
+                    "bbox_min": (c - r).tolist(), "bbox_max": (c + r).tolist(), "n_stains": 1, "events": [],
+                    "mechanisms": ["tape"], "stain_ids": [], "mark_id": m["id"], "room": m.get("room")})
+    return out
+
+
 # ---------------------------------------------------------------------- build
 def _hash(scn):
     src = {k: v for k, v in scn.items() if not k.startswith("_")}
@@ -311,6 +364,7 @@ def build_scenario(scn, force=False, verbose=True):
     if verbose:
         print(f"[scenario] building {scn['id']} (spatter landing on the real scene)...", flush=True)
     scn = resolve_auto_heights(scn)
+    scn.setdefault("events", [])
     sim = SimSession(scn["environment"], scene_patch=_props_patch(scn), spawn=scn.get("spawn"))
     try:
         m = sim.model
@@ -318,7 +372,13 @@ def build_scenario(scn, force=False, verbose=True):
         exclude |= {g for g in range(m.ngeom)
                     if (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) or "").startswith(PREFIX_MANNEQUIN)}
         surfaces = MjSurfaces(m, sim.data, exclude_geoms=exclude)
-        gt = generate(scn, surfaces=surfaces)
+        if scn["events"]:
+            gt = generate(scn, surfaces=surfaces)
+        else:                                    # marks only (red vinyl / tape, as on the real tests)
+            gt = {"scenario_id": scn["id"], "title": scn.get("title", ""), "seed": scn.get("seed", 0),
+                  "generator_version": GENERATOR_VERSION, "primary_mechanism": None, "weapon_category": None,
+                  "weapon": None, "origin": None, "sequence": [], "events": [], "droplets": [], "stains": [],
+                  "smears": [], "room": None, "furniture": [], "binding": None}
         dropped = _snap_satellites(gt, surfaces)
         gt["surfaces"] = surfaces.to_dict()
     finally:
@@ -327,11 +387,13 @@ def build_scenario(scn, force=False, verbose=True):
               distractors=scn.get("distractors", []) or [], mannequins=scn.get("mannequins", []) or [],
               obstacles=scn.get("obstacles", []) or [], scene_version=SCENE_VERSION,
               satellites_dropped_off_edges=dropped)
-    gt["clusters"] = stain_clusters(gt)
+    gt["clusters"] = stain_clusters(gt) if gt["stains"] or gt["smears"] else []
+    gt["marks"] = resolve_marks(scn)
+    gt["clusters"] += mark_clusters(gt["marks"], start=len(gt["clusters"]))
     out.mkdir(parents=True, exist_ok=True)
     save_ground_truth(gt, out / "ground_truth.json")
     (out / "props.xml").write_text(props_xml(scn))
-    (out / "stains.xml").write_text("\n".join(stain_geoms(gt)))
+    (out / "stains.xml").write_text("\n".join(stain_geoms(gt)) + "\n" + marks_xml(gt["marks"]))
     (out / "scenario.yaml").write_text(yaml.safe_dump({k: v for k, v in scn.items() if not k.startswith("_")},
                                                       sort_keys=False))
     meta_path.write_text(json.dumps({"hash": digest, "n_stains": len(gt["stains"]),

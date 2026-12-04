@@ -46,11 +46,15 @@ class NavLog:
 
 
 class Navigator:
-    def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True):
+    def __init__(self, sim, grid=None, robot_radius=ROBOT_RADIUS, on_tick=None, verbose=True, tight_radius=TIGHT_RADIUS,
+                 safety=None, holonomic=False, limits=None):
         self.sim = sim
-        self.vel = SimVelocity(sim, NAV_LIMITS)
-        self.safety = SafetyLayer()
-        self.follower = PurePursuit()
+        self.limits = limits or NAV_LIMITS
+        self.vel = SimVelocity(sim, self.limits)
+        self.safety = safety or SafetyLayer()
+        self.tight_radius = tight_radius
+        self.follower = PurePursuit(v_max=self.limits.vx, w_max=self.limits.wz)
+        self.holonomic = holonomic               # walk sideways / backwards along the path (the real Go2)
         self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
         st = sim.state()
         if grid is None:
@@ -93,6 +97,10 @@ class Navigator:
             self.vel.stop()
         else:
             self.vel.send(vx, vy, wz)
+            if "turn" in getattr(self.sim, "blocked", ()):
+                # the real dog's LiDAR guard refused the turn (body would come within 10 cm): same recovery as
+                # when the safety layer itself blocks it (go_to: a short collision-free move after 1 s)
+                self.safety.turn_blocked = True
         self.sim.step(DT)
         self._check_contacts()
         self.coverage.update(self.sim)
@@ -132,7 +140,7 @@ class Navigator:
     def plan(self, goal_xy, tol=0.6):
         """Path to goal_xy: through open space if possible, else through tight gaps."""
         self._dist = self.grid.obstacle_distance()
-        for radius in (self.robot_radius, TIGHT_RADIUS):
+        for radius in (self.robot_radius, self.tight_radius):
             f = self.field(radius)
             rc = nearest_reachable(f, goal_xy, max_radius=tol)
             if rc is not None:
@@ -162,13 +170,15 @@ class Navigator:
                 best, best_t = d, self.sim.time
             if self.safety.turn_blocked:
                 blocked_since = blocked_since or self.sim.time
-                if self.sim.time - blocked_since > 1.0 and recoveries < 8:
+                # (walking omnidirectionally, a refused turn is fine as long as the robot still gets closer)
+                if self.sim.time - blocked_since > 1.0 and recoveries < 8 and \
+                        (not self.holonomic or self.sim.time - best_t > 2.0):
                     # cannot turn on the spot: a short collision-free arc (three-point turn)
                     tgt = path[min(len(path) - 1, 3)]
                     err = (np.arctan2(tgt[1] - st.position[1], tgt[0] - st.position[0]) - st.yaw + np.pi) \
                         % (2 * np.pi) - np.pi
                     near = self.grid.occupied_points_near(st.position[:2], 1.2)
-                    man = self.safety.free_maneuver(st, err, near)
+                    man = self.safety.free_maneuver(st, err, near, allowed=getattr(self.sim, "guard_allows", None))
                     if man is not None:
                         for _ in range(8):
                             self.tick(*man)
@@ -200,6 +210,11 @@ class Navigator:
                 bumped = len(self.log.collisions) > n_coll
                 n_coll = len(self.log.collisions)
                 vx, vy, wz, done = self.driver.command(st, path, self.scan, bumped)
+            elif self.holonomic:
+                vx, vy, wz, done = self.follower.command_omni(st, path, vy_max=self.limits.vy,
+                                                              v_back=self.limits.vx / 2)
+                if self._clear_at(st.position[:2]) < 0.40:
+                    vx, vy = vx * 0.5, vy * 0.5
             else:
                 vx, wz, done = self.follower.command(st, path)
                 if self._clear_at(st.position[:2]) < 0.40:
@@ -220,7 +235,8 @@ class Navigator:
             st = self.sim.state()
             tgt = path[min(len(path) - 1, 3)]
             err = (np.arctan2(tgt[1] - st.position[1], tgt[0] - st.position[0]) - st.yaw + np.pi) % (2 * np.pi) - np.pi
-            man = self.safety.free_maneuver(st, err, self.grid.occupied_points_near(st.position[:2], 1.2))
+            man = self.safety.free_maneuver(st, err, self.grid.occupied_points_near(st.position[:2], 1.2),
+                                            allowed=getattr(self.sim, "guard_allows", None))
             if man is None:
                 self.say("boxed in: no safe move")
                 return False
@@ -230,7 +246,7 @@ class Navigator:
                 return True
         return False
 
-    def back_off(self, distance=1.0, timeout=12.0):
+    def back_off(self, distance=0.6, timeout=8.0):
         """Reverse out the way the robot came: steer the rear along its own recent path."""
         hist = np.array([(x, y) for _, x, y, _ in self.log.path[::-1]])
         if len(hist) < 2:
@@ -255,7 +271,8 @@ class Navigator:
         from navigation.local import turn_towards
         t0 = self.sim.time
         while self.sim.time - t0 < timeout:
-            wz, done = turn_towards(self.sim.state(), target_xy)
+            st = self.sim.state()
+            wz, done = turn_towards(st, target_xy, w_max=self.limits.wz)
             if done:
                 self.tick(0, 0, 0)
                 return True
@@ -287,9 +304,9 @@ class Navigator:
         self.tick(0, 0, 0)
         return self.report(t0, wall0)
 
-    def patrol(self, max_time=300.0):
+    def patrol(self, max_time=300.0, max_viewpoints=25):
         from navigation.coverage import patrol
-        return patrol(self, self.coverage, max_time=max_time)
+        return patrol(self, self.coverage, max_time=max_time, max_viewpoints=max_viewpoints)
 
     def report(self, t0=0.0, wall0=None):
         path = np.array([(x, y) for _, x, y, _ in self.log.path])

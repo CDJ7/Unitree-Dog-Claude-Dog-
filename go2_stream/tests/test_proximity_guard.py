@@ -70,13 +70,28 @@ def test_sideways_blocked_only_towards_the_obstacle():
     assert pg.limit(0.0, 0.2, 0.0, c, CFG)[1] == 0.2
 
 
-def test_turn_blocked_inside_swept_circle():
-    sweep = math.hypot(max(CFG["body_front_m"], CFG["body_rear_m"]), CFG["body_half_width_m"])
-    near = pg.clearances(wall(y=sweep + 0.05), CFG)
-    far = pg.clearances(wall(y=sweep + 0.30), CFG)
-    assert pg.limit(0, 0, 0.8, near, CFG)[2] == 0.0
-    assert pg.limit(0, 0, 0.8, far, CFG)[2] == 0.8
-    assert pg.limit(0, 0, 0.8, near, dict(CFG, check_turns=False))[2] == 0.8
+def test_turn_blocked_only_when_the_body_would_come_within_the_gap():
+    hw, front = CFG["body_half_width_m"], CFG["body_front_m"]
+    # a post 15 cm off the left side, level with the front corner: turning left swings that corner into it
+    post = np.array([[front - 0.03, hw + 0.15, 0.0]] * 3)
+    c = pg.clearances(post, CFG)
+    assert pg.limit(0, 0, 0.45, c, CFG)[3] == ["turn"]
+    assert pg.limit(0, 0, -0.45, c, CFG)[2] == -0.45              # turning right moves the corner away
+    # a short wall 26 cm off the side, beside the middle of the body: inside the swept circle + gap (the old
+    # rule blocked this), but turning keeps the body more than 10 cm away
+    side = pg.clearances(wall(y=hw + 0.26), CFG)
+    assert side["turn"] < CFG["gap_m"]
+    assert pg.limit(0, 0, 0.45, side, CFG)[2] == 0.45
+    assert pg.limit(0, 0, 0.45, c, dict(CFG, check_turns=False))[2] == 0.45
+
+
+def test_turn_allowed_when_it_moves_the_body_away():
+    # already closer than the gap (a box 6 cm off the front-left corner): a turn that increases the gap is fine
+    hw, front = CFG["body_half_width_m"], CFG["body_front_m"]
+    box = np.array([[front + 0.04, hw + 0.04, 0.0]] * 3)
+    c = pg.clearances(box, CFG)
+    assert pg.limit(0, 0, -0.45, c, CFG)[2] == -0.45
+    assert pg.limit(0, 0, 0.45, c, CFG)[2] == 0.0
 
 
 def test_no_data_blocks_everything():
@@ -99,3 +114,15 @@ def test_teleop_velocity_filter_applied():
     finally:
         t.shutdown()
     assert moves and all(m[0] == 0.0 and m[2] == 0.3 for m in moves)
+
+
+def test_obstacle_off_a_corner_blocks_the_move_towards_it():
+    # the end of a wall 5 cm beyond the front-left corner, diagonally: not ahead, not alongside
+    hw, front = CFG["body_half_width_m"], CFG["body_front_m"]
+    post = np.array([[front + 0.04, hw + 0.04, 0.0]] * 3)
+    c = pg.clearances(post, CFG)
+    assert c["front"] == math.inf and c["left"] == math.inf            # the side rules do not see it
+    vx, vy, wz, blocked = pg.limit(0.0, 0.15, 0.0, c, CFG)              # stepping left, past it
+    assert vy == 0.0 and blocked == ["left (corner)"]
+    assert pg.limit(0.0, -0.15, 0.0, c, CFG)[1] == -0.15               # stepping right, away: fine
+    assert pg.limit(-0.15, 0.0, 0.0, c, CFG)[0] == -0.15               # backing away: fine

@@ -26,6 +26,7 @@ outputs/
 sim_env/build/
 evaluation/results/tmp/
 *.mp4
+!docs/media/*.mp4
 *.npy
 *.npz
 sim_env/scenarios/generated/

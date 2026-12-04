@@ -16,3 +16,21 @@ that is deployed on the full MuJoCo Go2 (Q3). Write-up, results and reproduction
 - **Real dog (Stage R, in progress):** the Go2 explores the lab on its own, builds a LiDAR map, tags each
   part with a zone (lab_1, lab_2, open_area, shelves) and walks to the zone you ask for. Terminal-only
   walkthrough for the Linux laptop: [Phase_2_Investigator/real_robot/README.md](Phase_2_Investigator/real_robot/README.md).
+
+**Crime-dog mission (red vinyl search, simulator + real Go2 over Wi-Fi):**
+The Go2 maps unknown rooms with its LiDAR, finds the points of interest (red vinyl / tape pieces standing in for
+evidence, on floors and walls), checks them up close and reports where they are, while never coming closer than
+10 cm to anything. It runs on the real dog over Wi-Fi (`Phase_2_Investigator/scripts/real_mission.py`) and in a
+MuJoCo simulator with the same code path.
+
+- **Mission policy:** one decision loop (explore, look, check a likely piece, or stop) driven by a policy distilled
+  in a whole-mission simulator. 40 % faster than the old explore -> patrol -> revisit mission for the same share
+  of pieces found ([navigation/README.md](Phase_2_Investigator/navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl)).
+- **Multi-room simulator buildings:** an apartment, an office floor and a warehouse, each with red vinyl pieces in
+  every room and red objects that are not vinyl; every run writes a 3-D LiDAR map with the points of interest
+  ([Phase_2_Investigator/README.md](Phase_2_Investigator/README.md#multi-room-buildings-scenarios-6-8)).
+- **Video of a whole mission** (the office floor, 4.5 min, sped up below; full MP4:
+  [buildings_s7_office_mission.mp4](Phase_2_Investigator/docs/media/buildings_s7_office_mission.mp4)):
+
+  ![Office mission](Phase_2_Investigator/docs/media/buildings_s7_office_mission.gif)
+- Details, results and limitations: [Phase_2_Investigator/docs/crime_mapping.md](Phase_2_Investigator/docs/crime_mapping.md).
