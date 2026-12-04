@@ -499,6 +499,7 @@ are not vinyl (a bath mat, toy box, extinguisher, toolbox, bucket, mugs, books):
 ```bash
 python scripts/building_missions.py --jobs 3           # all three, 3 at a time (~20 min): outputs/buildings/
 python scripts/building_missions.py --scenario 7       # one building
+python scripts/building_missions.py --scenario 7 --video 7   # + mission.mp4 of the run (~3 min on 2 threads)
 ./scripts/run_sim.sh --scenario 6 --mode sensors       # drive around one yourself
 ```
 
@@ -510,6 +511,7 @@ building in `outputs/buildings/<scenario>/`:
 - `lidar_map.ply`: a **3-D LiDAR map** of the building (every LiDAR point, 5 cm voxels, coloured by height; opens
   in CloudCompare / MeshLab / Open3D), and `lidar_map_3d.png` with the points of interest and the true pieces;
 - `map.png`, `report.html`, `pois.json`: the mission's 2-D map, report and verified points of interest;
+- `mission.mp4` (with `--video`): the mission as a video, then the result maps (below);
 - `result.json`: per piece, per room, false confirmations, map coverage, timing; `outputs/buildings/summary.md`
   across the buildings.
 
@@ -540,6 +542,31 @@ over all its photos is never confirmed. Check spots must see the piece (line of 
 |---|---|---|
 | ![](docs/media/buildings_s6_lidar3d.png) | ![](docs/media/buildings_s7_lidar3d.png) | ![](docs/media/buildings_s8_lidar3d.png) |
 | ![](docs/media/buildings_s6_map.png) | ![](docs/media/buildings_s7_map.png) | ![](docs/media/buildings_s8_map.png) |
+
+#### The office mission on video
+
+The whole office mission (4.5 min of simulated time; the 2-D map and the 3-D LiDAR map are held for 4 s each at the
+end): **[`docs/media/buildings_s7_office_mission.mp4`](docs/media/buildings_s7_office_mission.mp4)** (1152 x 600,
+59 s, 5 MB). Below it is sped up (2 s of sim per frame):
+
+![The office mission, sped up](docs/media/buildings_s7_office_mission.gif)
+
+*Left: the dog from above (the buildings have no ceiling; north up). Right, top: the dog's front camera. Right,
+bottom: its live map: grey = not yet mapped, white = free, light green = floor the camera has seen, black =
+walls; the dog (black dot and heading), its path, its current goal (purple x), the red objects it is tracking
+(orange = seen, green = the tracker confirmed it as vinyl-like) and the true vinyl positions (blue rings, for
+the viewer only; the dog does not know them). The header shows the sim time, the path length, the tracker's
+count and the decision it is carrying out. The tracker's count is before the photo-only verification, which
+decides the final result.*
+
+![Four moments of the office mission](docs/media/buildings_s7_office_mission_stills.jpg)
+
+*At 22 s it turns to look at an unseen surface; at 99 s it goes to check a likely piece in a side office; at 180 s and
+262 s it explores the corridor's last frontiers before stopping.*
+
+The run with the video is the same run as the table above: rendering does not change the run (same 25 decisions,
+74.2 m, 5/8 confirmed, 0 false, 4.49 min; `docs/media/buildings/video_run_s7_office_vinyl_result.json`). Making the
+GIF and stills from a video: `python scripts/media/video_to_readme.py <mission.mp4> <out.gif> <out_stills.jpg>`.
 
 Sim-specific settings (`sim_env/config/vinyl_sim.yaml`): the simulator camera's own model (75.2 deg, 4:3; the
 real dog's is 86.5 deg, 16:9) and its own vinyl calibration (how this camera measures a 9 cm piece); the real dog

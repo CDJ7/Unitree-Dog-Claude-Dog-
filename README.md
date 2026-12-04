@@ -29,4 +29,8 @@ MuJoCo simulator with the same code path.
 - **Multi-room simulator buildings:** an apartment, an office floor and a warehouse, each with red vinyl pieces in
   every room and red objects that are not vinyl; every run writes a 3-D LiDAR map with the points of interest
   ([Phase_2_Investigator/README.md](Phase_2_Investigator/README.md#multi-room-buildings-scenarios-6-8)).
+- **Video of a whole mission** (the office floor, 4.5 min, sped up below; full MP4:
+  [buildings_s7_office_mission.mp4](Phase_2_Investigator/docs/media/buildings_s7_office_mission.mp4)):
+
+  ![Office mission](Phase_2_Investigator/docs/media/buildings_s7_office_mission.gif)
 - Details, results and limitations: [Phase_2_Investigator/docs/crime_mapping.md](Phase_2_Investigator/docs/crime_mapping.md).

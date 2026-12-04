@@ -3,6 +3,7 @@
 
     python scripts/building_missions.py                       # scenarios 6-8 (apartment, office, warehouse)
     python scripts/building_missions.py --scenario 7 --mission 600 --policy heuristic
+    python scripts/building_missions.py --scenario 7 --video 7  # + mission.mp4 (overhead view, camera, map)
 
 Each run is the REAL dog's code path (real/go2_session.py behind a simulated Wi-Fi link, as in
 scripts/check_real_adapter.py): the 10 cm guard, the navigator with the dog's footprint and speeds, the red-vinyl
@@ -13,6 +14,7 @@ vinyl calibration (sim_env/config/vinyl_sim.yaml). Outputs per building, in outp
   lidar_map.ply / lidar_map_3d.png   3-D LiDAR map of the building (every LiDAR point, 5 cm voxels) with the
                                      points of interest and the true vinyl positions
   map.png, report.html, pois.json    the mission's 2-D map, report and verified points of interest
+  mission.mp4 (with --video N)       overhead view | front camera | live map, then the result maps
   result.json                        per-mark / per-room score, false confirmations, map coverage, timing
 
 and outputs/buildings/summary.md (+ .json) across the buildings. Runs in parallel (one process per building).
@@ -141,7 +143,12 @@ def run_one(job):
                                       half_width=g["body_half_width_m"], corridor_margin=0.0,
                                       stop_dist=g["gap_m"] + 0.02, slow_dist=g["gap_m"] + 0.35))
     lim = cfg["limits"]
-    nav = Navigator(sess, grid=grid, on_tick=[hook, lhook], safety=safety,
+    video = None
+    if a.video and n in a.video:
+        from analysis.mission_video import MissionVideo
+        video = MissionVideo(sim, out / "mission.mp4", truth=[m["center"] for m in gt.get("marks", [])],
+                             title=BUILDINGS[bid]["label"])
+    nav = Navigator(sess, grid=grid, on_tick=[hook, lhook] + ([video.hook(tracker)] if video else []), safety=safety,
                     tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01, holonomic=True,
                     limits=SpeedLimits(vx=lim["vx"], vy=lim["vy"], wz=lim["wz"]))
     cov = cfg.get("coverage", {})
@@ -155,7 +162,8 @@ def run_one(job):
     from navigation.mission_policy import OptionConfig
     ocfg = OptionConfig(min_camera_floor=a.min_camera[0], min_camera_surfaces=a.min_camera[1],
                         stop_with_frontiers=not a.explore_all)
-    decisions = run_mission(nav, tracker, load_policy(spec), max_time=a.mission, cfg=ocfg)
+    decisions = run_mission(nav, tracker, load_policy(spec), max_time=a.mission, cfg=ocfg,
+                            on_decision=video.on_decision if video else None)
     cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
     mission_s = nav.sim.time - ts0
     rows, false, rooms = score(gt, cands, evidence, bid)
@@ -184,6 +192,13 @@ def run_one(job):
                                        f"({res['confirmed']}/{res['marks']} vinyl confirmed, "
                                        f"{res['mission_min']} min)")
     json.dump(res, open(out / "result.json", "w"), indent=1, default=float)
+    if video:
+        import cv2
+        for k, img in video.stills.items():
+            cv2.imwrite(str(out / f"video_still_{k}.jpg"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+                        [cv2.IMWRITE_JPEG_QUALITY, 88])
+        video.end_card([out / "map.png", out / "lidar_map_3d.png"])
+        res["video"] = str(video.close())
     sim.close()
     print(f"[{scn['id']}] {res['confirmed']}+{res['probable']}/{res['marks']} vinyl, {len(false)} false, "
           f"{res['mission_min']} min, mapped {res['floor_mapped_frac']:.0%}, collisions {res['collisions']}",
@@ -232,6 +247,8 @@ def main():
     ap.add_argument("--explore-all", action="store_true",
                     help="do not stop while a reachable frontier is left (longer missions: 6-10 min)")
     ap.add_argument("--out", default=None, help="output folder (default outputs/buildings)")
+    ap.add_argument("--video", type=int, nargs="*", default=None, metavar="SCENARIO",
+                    help="also write mission.mp4 for these scenarios (e.g. --video 7); rendering only, same run")
     ap.add_argument("--jobs", type=int, default=1, help="buildings run in parallel (shared laptop: keep it small)")
     a = ap.parse_args()
     global OUT
