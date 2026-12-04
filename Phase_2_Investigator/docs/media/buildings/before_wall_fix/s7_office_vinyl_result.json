@@ -1,0 +1,547 @@
+{
+ "scenario": "s7_office_vinyl",
+ "building": "csi_office",
+ "label": "CSI office floor (14 x 8 m, corridor + 6 rooms)",
+ "policy": "mission_policy.pt",
+ "mission_min": 5.57,
+ "wall_min": 3.16,
+ "decisions": 32,
+ "path_m": 74.89,
+ "collisions": 0,
+ "floor_mapped_frac": 0.892,
+ "camera_coverage": {
+  "surfaces": 0.555,
+  "floor": 0.718
+ },
+ "marks": 8,
+ "confirmed": 4,
+ "probable": 1,
+ "false_confirmed": 0,
+ "per_mark": [
+  {
+   "mark": "v1",
+   "room": "corridor",
+   "surface": "floor",
+   "xyz": [
+    5.0,
+    4.0,
+    0.0
+   ],
+   "photos": 12,
+   "verdict": "probable",
+   "candidate": "C2",
+   "error_m": 0.19
+  },
+  {
+   "mark": "v2",
+   "room": "corridor",
+   "surface": "floor",
+   "xyz": [
+    11.5,
+    4.1,
+    0.0
+   ],
+   "photos": 34,
+   "verdict": "confirmed",
+   "candidate": "C0",
+   "error_m": 0.13
+  },
+  {
+   "mark": "v3",
+   "room": "office 1",
+   "surface": "floor",
+   "xyz": [
+    1.5,
+    2.0,
+    0.0
+   ],
+   "photos": 9,
+   "verdict": "confirmed",
+   "candidate": "C5",
+   "error_m": 0.19
+  },
+  {
+   "mark": "v4",
+   "room": "office 2",
+   "surface": "wall",
+   "xyz": [
+    7.3,
+    0.05,
+    0.3
+   ],
+   "photos": 0,
+   "verdict": "never seen",
+   "candidate": null,
+   "error_m": null
+  },
+  {
+   "mark": "v5",
+   "room": "office 3",
+   "surface": "floor",
+   "xyz": [
+    9.8,
+    2.2,
+    0.0
+   ],
+   "photos": 10,
+   "verdict": "confirmed",
+   "candidate": "C4",
+   "error_m": 0.12
+  },
+  {
+   "mark": "v6",
+   "room": "store room",
+   "surface": "floor",
+   "xyz": [
+    12.6,
+    1.3,
+    0.0
+   ],
+   "photos": 0,
+   "verdict": "never seen",
+   "candidate": null,
+   "error_m": null
+  },
+  {
+   "mark": "v7",
+   "room": "open plan",
+   "surface": "floor",
+   "xyz": [
+    4.0,
+    5.4,
+    0.0
+   ],
+   "photos": 27,
+   "verdict": "confirmed",
+   "candidate": "C3",
+   "error_m": 0.13
+  },
+  {
+   "mark": "v8",
+   "room": "meeting room",
+   "surface": "wall",
+   "xyz": [
+    9.0,
+    7.95,
+    0.3
+   ],
+   "photos": 4,
+   "verdict": "seen, not confirmed",
+   "candidate": null,
+   "error_m": null
+  }
+ ],
+ "false": [],
+ "rooms": {
+  "corridor": {
+   "marks": 2,
+   "confirmed": 1,
+   "probable": 1
+  },
+  "office 1": {
+   "marks": 1,
+   "confirmed": 1,
+   "probable": 0
+  },
+  "office 2": {
+   "marks": 1,
+   "confirmed": 0,
+   "probable": 0
+  },
+  "office 3": {
+   "marks": 1,
+   "confirmed": 1,
+   "probable": 0
+  },
+  "store room": {
+   "marks": 1,
+   "confirmed": 0,
+   "probable": 0
+  },
+  "open plan": {
+   "marks": 1,
+   "confirmed": 1,
+   "probable": 0
+  },
+  "meeting room": {
+   "marks": 1,
+   "confirmed": 0,
+   "probable": 0
+  }
+ },
+ "verdicts": {
+  "confirmed": 5,
+  "probable": 1,
+  "unconfirmed": 0,
+  "rejected": 15
+ },
+ "stop_rule": {
+  "min_camera_floor": 0.7,
+  "min_camera_surfaces": 0.5
+ },
+ "decision_log": [
+  {
+   "t": 8.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    3.03,
+    5.38
+   ],
+   "dist": 2.84,
+   "reached": true
+  },
+  {
+   "t": 18.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    6.78,
+    5.28
+   ],
+   "dist": 4.64,
+   "reached": true
+  },
+  {
+   "t": 29.6,
+   "kind": "view",
+   "n_options": 11,
+   "goal": [
+    6.72,
+    3.73
+   ],
+   "dist": 2.2,
+   "reached": true
+  },
+  {
+   "t": 38.4,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    8.67,
+    3.98
+   ],
+   "dist": 2.17,
+   "reached": true
+  },
+  {
+   "t": 44.9,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    9.28,
+    4.18
+   ],
+   "dist": 0.95,
+   "reached": true
+  },
+  {
+   "t": 47.4,
+   "kind": "check",
+   "n_options": 12,
+   "goal": [
+    10.42,
+    3.98
+   ],
+   "dist": 1.35,
+   "reached": true
+  },
+  {
+   "t": 52.0,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    10.78,
+    4.18
+   ],
+   "dist": 0.7,
+   "reached": true
+  },
+  {
+   "t": 53.7,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    11.62,
+    3.82
+   ],
+   "dist": 1.18,
+   "reached": true
+  },
+  {
+   "t": 57.0,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    9.72,
+    5.32
+   ],
+   "dist": 3.81,
+   "reached": true
+  },
+  {
+   "t": 67.2,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    9.38,
+    3.68
+   ],
+   "dist": 2.56,
+   "reached": false
+  },
+  {
+   "t": 98.4,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    8.52,
+    5.22
+   ],
+   "dist": 2.56,
+   "reached": true
+  },
+  {
+   "t": 103.8,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    10.38,
+    3.82
+   ],
+   "dist": 4.0,
+   "reached": true
+  },
+  {
+   "t": 114.2,
+   "kind": "check",
+   "n_options": 12,
+   "goal": [
+    9.48,
+    3.03
+   ],
+   "dist": 2.38,
+   "reached": true
+  },
+  {
+   "t": 121.7,
+   "kind": "check",
+   "n_options": 11,
+   "goal": [
+    5.48,
+    5.38
+   ],
+   "dist": 6.97,
+   "reached": true
+  },
+  {
+   "t": 143.9,
+   "kind": "check",
+   "n_options": 12,
+   "goal": [
+    4.82,
+    5.22
+   ],
+   "dist": 1.07,
+   "reached": true
+  },
+  {
+   "t": 150.2,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.62,
+    3.03
+   ],
+   "dist": 5.53,
+   "reached": true
+  },
+  {
+   "t": 163.3,
+   "kind": "check",
+   "n_options": 11,
+   "goal": [
+    2.17,
+    2.42
+   ],
+   "dist": 1.37,
+   "reached": true
+  },
+  {
+   "t": 167.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.18,
+    5.38
+   ],
+   "dist": 4.87,
+   "reached": true
+  },
+  {
+   "t": 181.2,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.08,
+    7.28
+   ],
+   "dist": 4.54,
+   "reached": true
+  },
+  {
+   "t": 195.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    5.18,
+    3.88
+   ],
+   "dist": 6.47,
+   "reached": true
+  },
+  {
+   "t": 214.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.73,
+    1.12
+   ],
+   "dist": 5.98,
+   "reached": false
+  },
+  {
+   "t": 225.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    12.48,
+    3.68
+   ],
+   "dist": 7.21,
+   "reached": true
+  },
+  {
+   "t": 244.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    12.48,
+    2.92
+   ],
+   "dist": 1.84,
+   "reached": true
+  },
+  {
+   "t": 247.0,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    12.08,
+    1.88
+   ],
+   "dist": 4.29,
+   "reached": true
+  },
+  {
+   "t": 254.8,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    5.43,
+    2.73
+   ],
+   "dist": 14.5,
+   "reached": false
+  },
+  {
+   "t": 267.9,
+   "kind": "view",
+   "n_options": 10,
+   "goal": [
+    12.22,
+    1.22
+   ],
+   "dist": 3.04,
+   "reached": true
+  },
+  {
+   "t": 275.0,
+   "kind": "view",
+   "n_options": 10,
+   "goal": [
+    11.72,
+    1.22
+   ],
+   "dist": 0.42,
+   "reached": true
+  },
+  {
+   "t": 279.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.03,
+    5.43
+   ],
+   "dist": 18.57,
+   "reached": false
+  },
+  {
+   "t": 297.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.98,
+    0.98
+   ],
+   "dist": 18.43,
+   "reached": false
+  },
+  {
+   "t": 308.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    7.48,
+    4.13
+   ],
+   "dist": 5.42,
+   "reached": true
+  },
+  {
+   "t": 322.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    7.28,
+    1.03
+   ],
+   "dist": 5.08,
+   "reached": true
+  },
+  {
+   "t": 334.1,
+   "kind": "stop",
+   "n_options": 11,
+   "goal": null,
+   "dist": 0.0
+  }
+ ],
+ "lidar_map": {
+  "voxels": 150359,
+  "voxel_m": 0.05,
+  "scans": 640,
+  "bounds_min": [
+   0.02,
+   -0.02,
+   -0.02
+  ],
+  "bounds_max": [
+   14.02,
+   8.02,
+   2.58
+  ]
+ }
+}

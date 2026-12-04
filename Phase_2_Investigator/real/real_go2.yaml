@@ -22,6 +22,10 @@ camera:
   pitch_deg: -1.28        # > 0 = tilted down. calibrated 2026-12-02
   yaw_deg: 0.0            # > 0 = camera turned left. The fitted -5.2 deg was the tape line being off the dog's heading (dog stood at an angle to the tiles), not the camera: a rotation of the measuring frame about the lens axis is indistinguishable from camera yaw, so pitch and FOV are unaffected
   lidar_splat_px: 8            # LiDAR points projected into the image fill this many pixels around them (at 960 px)
+  # walls from the occupancy map where the LiDAR has no points (low on a wall; go2_session._map_depth, 2026-12-03)
+  map_depth_z: [0.0, 0.6]      # only where the ray meets the wall at these heights (the map's obstacle band)
+  map_depth_edge_deg: 4.0      # ... and not within this of a depth jump (door frames: the map's walls reach into gaps)
+  map_depth_jump_m: 0.4
 
 limits:                        # navigation/velocity.py NAV_LIMITS apply first; these cap them further
   vx: 0.40                     # 2026-12-02: raised from 0.25 / 0.12 / 0.45 for shorter missions; the guard's

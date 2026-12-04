@@ -119,6 +119,7 @@ def run_one(job):
     cfg = yaml.safe_load(open(ROOT / "real/real_go2.yaml"))
     simcal = yaml.safe_load(open(ROOT / "sim_env/config/vinyl_sim.yaml"))
     cfg["detector"].update(simcal["detector"])
+    cfg["camera"].update(simcal.get("camera", {}))
     cfg["verify"].update(simcal["verify"])
     g = yaml.safe_load(open(REPO / "go2_stream/config.yaml"))["proximity_guard"]
     body_h = float(sim.state().position[2])
@@ -152,12 +153,14 @@ def run_one(job):
                         else "heuristic")
     t0, ts0 = time.time(), nav.sim.time
     from navigation.mission_policy import OptionConfig
-    ocfg = OptionConfig(min_camera_floor=a.min_camera[0], min_camera_surfaces=a.min_camera[1])
+    ocfg = OptionConfig(min_camera_floor=a.min_camera[0], min_camera_surfaces=a.min_camera[1],
+                        stop_with_frontiers=not a.explore_all)
     decisions = run_mission(nav, tracker, load_policy(spec), max_time=a.mission, cfg=ocfg)
     cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
     mission_s = nav.sim.time - ts0
     rows, false, rooms = score(gt, cands, evidence, bid)
-    res_stop = {"min_camera_floor": a.min_camera[0], "min_camera_surfaces": a.min_camera[1]}
+    res_stop = {"min_camera_floor": a.min_camera[0], "min_camera_surfaces": a.min_camera[1],
+                "stop_with_frontiers": not a.explore_all}
     known = grid.free() | grid.occupied()
     floor = free_floor_mask(bid, grid)
     res = {"scenario": scn["id"], "building": bid, "label": BUILDINGS[bid]["label"], "policy": Path(spec).name,
@@ -226,13 +229,16 @@ def main():
     ap.add_argument("--policy", default=None, help="default weights/mission_policy.pt; or 'heuristic' / a .json")
     ap.add_argument("--min-camera", nargs=2, type=float, default=(0.7, 0.5), metavar=("FLOOR", "SURFACES"),
                     help="stop rule: stop only once the camera has seen this fraction of floor and surfaces")
+    ap.add_argument("--explore-all", action="store_true",
+                    help="do not stop while a reachable frontier is left (longer missions: 6-10 min)")
     ap.add_argument("--out", default=None, help="output folder (default outputs/buildings)")
+    ap.add_argument("--jobs", type=int, default=1, help="buildings run in parallel (shared laptop: keep it small)")
     a = ap.parse_args()
     global OUT
     if a.out:
         OUT = Path(a.out).resolve()
     OUT.mkdir(parents=True, exist_ok=True)
-    with Pool(len(a.scenario), initializer=_set_out, initargs=(str(OUT),)) as p:
+    with Pool(max(1, min(a.jobs, len(a.scenario))), initializer=_set_out, initargs=(str(OUT),)) as p:
         results = p.map(run_one, [(n, a) for n in a.scenario])
     json.dump([{k: v for k, v in r.items() if k != "decision_log"} for r in results],
               open(OUT / "summary.json", "w"), indent=1, default=float)

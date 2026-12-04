@@ -76,6 +76,7 @@ class RealGo2Session:
         self._vel = (np.zeros(3), 0.0)
         self.cmd = np.zeros(3)
         self.blocked = []                       # what the guard blocked on the last command
+        self.map_grid = None                    # occupancy grid for wall depth (camera()); run_mission sets it
         self.h = cfg["world"]["body_height_m"]
         c = cfg["camera"]
         f = c["width"] / 2 / math.tan(math.radians(c["hfov_deg"]) / 2)
@@ -186,6 +187,10 @@ class RealGo2Session:
         rgb = cv2.resize(img, (c["width"], c["height"]))[..., ::-1].copy()     # link frames are BGR
         T = self.camera_pose()
         depth = self._floor_depth(T)
+        grid = getattr(self, "map_grid", None)        # set by the mission (run_mission): walls from the map
+        if grid is not None:
+            wall, beyond = self._map_depth(T, grid)
+            depth = np.minimum(np.where(beyond, np.inf, depth), wall)
         pts = self.depth_points()
         if len(pts):                                   # LiDAR points: walls, furniture (nearest wins)
             Tcw = np.linalg.inv(T)
@@ -200,6 +205,55 @@ class RealGo2Session:
                     ok = (uu >= 0) & (uu < c["width"]) & (vv >= 0) & (vv < c["height"])
                     np.minimum.at(depth, (vv[ok], uu[ok]), pc[ok, 2].astype(np.float32))
         return CameraFrame(self.time, rgb, depth, self.K, T, "go2_front")
+
+    def _map_depth(self, T_world_cam, grid, max_range=6.0):
+        """Depth of the first occupied map cell along every pixel's ray, for pixels whose ray meets it between
+        camera.map_depth_z (world heights, default 0-0.6 m: the LiDAR's obstacle band, where the map's walls
+        are known to be). Without it a piece of vinyl low on a wall has no depth whenever the LiDAR has no
+        return there (close to a wall the simulated MID-360's lowest ray passes above it; the real voxel map is
+        sparse low down): it was dropped, or projected onto the floor beyond the wall. Sim buildings, wall
+        pieces: 0/8 found before this. Returns (wall depth, inf elsewhere; mask of pixels whose floor hit lies
+        beyond the first wall)."""
+        c = self.cfg["camera"]
+        z_lo, z_hi = c.get("map_depth_z", (0.0, 0.6))
+        W, H = c["width"], c["height"]
+        R, cam = T_world_cam[:3, :3], T_world_cam[:3, 3]
+        # one horizontal cast per column (the azimuth of a ray barely changes along a column: the camera is level)
+        u = np.arange(W) + 0.5
+        d_mid = np.stack([(u - self.K[0, 2]) / self.K[0, 0], np.zeros(W), np.ones(W)], -1) @ R.T
+        az = np.arctan2(d_mid[:, 1], d_mid[:, 0])
+        step = grid.res * 0.5
+        t = np.arange(1, int(max_range / step)) * step
+        pts = cam[None, None, :2] + np.stack([np.cos(az), np.sin(az)], -1)[:, None, :] * t[None, :, None]
+        r, cc = grid.to_cell(pts)
+        ok = grid.inside(r, cc)
+        occ = grid.occupied()[np.where(ok, r, 0), np.where(ok, cc, 0)] & ok
+        dh = np.where(occ.any(1), t[occ.argmax(1)], np.inf)              # horizontal distance to the wall, per column
+        dh_raw = dh.copy()
+        # beside a depth jump (a door frame, a wall end) the map is not trusted: the LiDAR scan's +-2 deg fill makes
+        # walls reach a few cm into door gaps, so a ray just past a door frame stops there while the camera sees
+        # through the door; a red object far beyond then got the frame's depth and looked vinyl-sized
+        edge_px = int(round(self.K[0, 0] * math.radians(c.get("map_depth_edge_deg", 4.0))))
+        if edge_px > 0:
+            far = np.where(np.isfinite(dh), dh, max_range + 1.0)
+            from scipy.ndimage import maximum_filter1d
+            jump = maximum_filter1d(far, size=2 * edge_px + 1, mode="nearest") - far
+            dh = np.where(jump > c.get("map_depth_jump_m", 0.4), np.inf, dh)
+        v = np.arange(H) + 0.5
+        uu, vv = np.meshgrid(u, v)
+        d = np.stack([(uu - self.K[0, 2]) / self.K[0, 0], (vv - self.K[1, 2]) / self.K[1, 1], np.ones_like(uu)], -1) @ R.T
+        h = np.hypot(d[..., 0], d[..., 1])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            depth = dh[None, :] / h
+            z = cam[2] + d[..., 2] * depth
+        # a floor hit further away than the map's first wall in that direction is the floor BEHIND the wall: that
+        # pixel's depth is unknown (the floor-plane depth would put whatever is there far beyond the wall)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            down = d[..., 2] < -1e-3
+            floor_h = np.where(down, -cam[2] / d[..., 2], np.inf) * h       # horizontal distance of the floor hit
+        beyond = down & (floor_h > dh_raw[None, :] + grid.res)
+        wall = np.where(np.isfinite(depth) & (z >= z_lo) & (z <= z_hi), depth, np.inf).astype(np.float32)
+        return wall, beyond
 
     def _floor_depth(self, T_world_cam):
         """Depth of the floor plane (world z = 0) for every pixel looking down at it, inf elsewhere."""

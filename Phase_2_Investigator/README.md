@@ -42,7 +42,7 @@ Video: [`sim_r1854_map_building.mp4`](docs/media/stage_r/sim_r1854_map_building.
 | **Stage C** stain detector | CPU only: precision **0.919**, recall **0.973**; 4.8 % of same-red distractors flagged | [section 7.1](#71-stain-detector-c2) |
 | **Stage C** keep-out | Floor stains walked over in scenario 1: **24/84** with keep-out, 56/84 without | [section 7.3](#73-keep-out-c4) |
 | **Stage C** full mission | 0 of 15 distractors flagged, 0 collisions; mechanism right in **5/5** analysed groups; area of origin **0.40–0.68 m** from the truth | [section 7.5](#75-the-full-mission-on-all-five-scenarios) |
-| **Crime-dog mission** (red vinyl) | Distilled mission policy: **2.2 min** vs 3.7 min for explore -> patrol -> revisit, same share of pieces confirmed (200 held-out missions). Three multi-room buildings: floor pieces **13/15** found, wall pieces 0/8, 0 false confirmations, 0 collisions, 3.7-5.6 min | [Crime-dog mapping](#crime-dog-mapping-points-of-interest-and-the-crime-path) |
+| **Crime-dog mission** (red vinyl) | Distilled mission policy: **2.2 min** vs 3.7 min for explore -> patrol -> revisit, same share of pieces confirmed (200 held-out missions). Three multi-room buildings: **19/23** pieces confirmed (wall pieces 5/7, floor 14/16), 0 false confirmations, 0 collisions, 4.5-10 min | [Crime-dog mapping](#crime-dog-mapping-points-of-interest-and-the-crime-path) |
 
 ---
 
@@ -497,7 +497,7 @@ are not vinyl (a bath mat, toy box, extinguisher, toolbox, bucket, mugs, books):
 ![The three buildings](docs/media/buildings_overview.jpg)
 
 ```bash
-python scripts/building_missions.py                    # all three, in parallel (~10 min): outputs/buildings/
+python scripts/building_missions.py --jobs 3           # all three, 3 at a time (~20 min): outputs/buildings/
 python scripts/building_missions.py --scenario 7       # one building
 ./scripts/run_sim.sh --scenario 6 --mode sensors       # drive around one yourself
 ```
@@ -513,26 +513,37 @@ building in `outputs/buildings/<scenario>/`:
 - `result.json`: per piece, per room, false confirmations, map coverage, timing; `outputs/buildings/summary.md`
   across the buildings.
 
-Results (2026-12-03, one run each, 10 min limit; `docs/media/buildings/summary.json`, per building `*_result.json`):
+Results (2026-12-03, after the wall-piece fixes; one run each, 10 min limit; `docs/media/buildings/summary.json`,
+per building `*_result.json`):
 
-| Building | Vinyl confirmed | + probable | False confirmed | Floor mapped | Mission | Collisions |
+| Building | Vinyl confirmed | Wall pieces | False confirmed | Floor mapped | Mission | Collisions |
 |---|---|---|---|---|---|---|
-| Apartment (10 x 7 m, 5 rooms) | 5/8 | 0 | 0 | 97 % | 4.0 min | 0 |
-| Office floor (14 x 8 m, corridor + 6 rooms) | 4/8 | 1 | 0 | 89 % | 5.6 min | 0 |
-| Warehouse (12 x 9 m, rack aisles, lab, office) | 5/7 | 0 | 0 | 99 % | 3.7 min | 0 |
+| Apartment (10 x 7 m, 5 rooms) | **8/8** | 3/3 | 0 | 98 % | 8.0 min | 0 |
+| Office floor (14 x 8 m, corridor + 6 rooms) | 5/8 | 0/2 | 0 | 83 % | 4.5 min | 0 |
+| Warehouse (12 x 9 m, rack aisles, lab, office) | 6/7 | 2/2 | 0 | 98 % | 10.0 min (limit) | 0 |
 
-**Floor pieces: 13 of 15 found** (12 confirmed + 1 probable), within 8-19 cm. **Wall pieces: 0 of 8.** Five were
-never in a photo and three only from far away: the camera is level 37 cm above the floor, and the viewpoints and
-checks are chosen for floor coverage. That is the next thing to fix (a viewpoint that faces a wall, close checks
-of wall tracks).
+**Wall pieces: 5 of 7 confirmed** (before the fixes: 0 of 7), placed within 4-6 cm. **Floor pieces: 14 of 16
+confirmed**, within 0-2 cm. The two missed wall pieces and one missed floor piece are in office rooms the dog did
+not go into (the meeting room behind its table, office 2; the store room is too cluttered to turn in): the policy
+stopped with frontiers left once the camera had seen 70 % of the mapped floor. The other missed floor piece (the
+warehouse site office) was seen twice from far away and not checked before the 10 min limit. The earlier run, before the
+fixes: 14/16 floor + 1 probable, 0/7 wall, 3.7-5.6 min (`docs/media/buildings/before_wall_fix/`).
+
+Why the wall pieces were missed, and the fixes (`docs/crime_mapping.md`, *Wall pieces*): the camera's depth for a
+wall came only from LiDAR points, and low on a wall near the dog there are none, so a piece 25-30 cm up got no
+position or was projected onto the floor behind the wall. Walls now take their depth from the occupancy map. That
+brought in false detections through doorways and past furniture edges, so the map is not trusted beside a
+depth jump, a blob in front of a much farther background counts as cut off, and an object that is unlike the vinyl
+over all its photos is never confirmed. Check spots must see the piece (line of sight on the map).
 
 | Apartment | Office | Warehouse |
 |---|---|---|
 | ![](docs/media/buildings_s6_lidar3d.png) | ![](docs/media/buildings_s7_lidar3d.png) | ![](docs/media/buildings_s8_lidar3d.png) |
 | ![](docs/media/buildings_s6_map.png) | ![](docs/media/buildings_s7_map.png) | ![](docs/media/buildings_s8_map.png) |
 
-Sim-specific settings: the simulator camera's own vinyl calibration (`sim_env/config/vinyl_sim.yaml`: how this
-camera measures a 9 cm piece; the real dog keeps `real/real_go2.yaml`'s). The policy, tracker, guard and
+Sim-specific settings (`sim_env/config/vinyl_sim.yaml`): the simulator camera's own model (75.2 deg, 4:3; the
+real dog's is 86.5 deg, 16:9) and its own vinyl calibration (how this camera measures a 9 cm piece); the real dog
+keeps `real/real_go2.yaml`'s. The policy, tracker, guard and
 navigation are the real dog's.
 
 

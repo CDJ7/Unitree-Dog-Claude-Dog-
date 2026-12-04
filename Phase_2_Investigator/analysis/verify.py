@@ -156,7 +156,7 @@ class EvidenceLog:
             # cut off by the image edge: its size is unknown (part of a big red mat looks like a vinyl piece; sim
             # building s6 confirmed a bath mat twice that way). The tracker only confirms a track that also has an
             # uncut vinyl-like photo (analysis/tracks.py)
-            s.clipped = x <= 2 or y <= 2 or x + w >= W - 3 or y + h >= H - 3
+            s.clipped = x <= 2 or y <= 2 or x + w >= W - 3 or y + h >= H - 3 or occluded(frame, b)
             self.sightings.append(s)
             if self.tracker is not None:
                 self.tracker.add(k, s.xyz, s.cam_xy, s.sim, payload=s)
@@ -175,8 +175,39 @@ class EvidenceLog:
                    "sightings": [{"i": s.i, "t": round(s.t, 2), "phase": s.phase, "xyz": np.round(s.xyz, 3).tolist(),
                                   "surface": s.surface, "area_cm2": round(s.area_cm2, 1), "bbox": s.bbox,
                                   "cam_xy": np.round(s.cam_xy, 2).tolist(), "cam_yaw_deg": round(math.degrees(s.cam_yaw), 1),
-                                  "frame": s.frame, "crop": s.crop} for s in self.sightings]},
+                                  "frame": s.frame, "crop": s.crop, "clipped": bool(s.clipped)}
+                                 for s in self.sightings]},
                   open(path, "w"), indent=1)
+
+
+def occluded(frame, b, margin=3, ratio=1.4, gap_m=0.5):
+    """Is the blob in front of a much farther background on its left or right? A flat vinyl piece lies on a surface
+    at the same depth as the pixels beside it; a blob much nearer than either side is the visible sliver of
+    something poking out from behind an edge (sim warehouse: a fire extinguisher 5 m away, half hidden by a rack,
+    took the rack's depth and looked vinyl-sized). Its size is unknown, like a blob cut off by the image edge."""
+    if b.xyz is None:
+        return False
+    x, y, w, h = (int(v) for v in b.bbox)
+    _, z = frame.project(np.asarray(b.xyz, float)[None])
+    d = float(z[0])
+    if not np.isfinite(d) or d <= 0:
+        return False
+    D = frame.depth_m
+    H, W = D.shape
+    sw = max(6, w // 2)
+    rows = slice(max(y, 0), min(y + h, H))
+    for c0, c1 in ((x - margin - sw, x - margin), (x + w + margin, x + w + margin + sw)):
+        c0, c1 = max(c0, 0), min(c1, W)
+        if c1 - c0 < 3:
+            continue
+        side = D[rows, c0:c1]
+        ok = np.isfinite(side)                # no depth (e.g. map depth not trusted beside an edge): no evidence
+        if ok.mean() < 0.5:
+            continue
+        m = float(np.median(side[ok]))
+        if m > d * ratio and m > d + gap_m:
+            return True
+    return False
 
 
 def cam_pose_2d(T):
@@ -323,10 +354,13 @@ def passive_evidence(log, grid, cfg=None):
         cand.in_view = len(seen | frames)          # a detection means it was in view, whatever the map says
         cand.ratio = cand.frames / max(cand.in_view, 1)
         describe_looks(cand, g)
-        if up_close.get(id(g[0])):
-            cand.passive = "confirmed up close"
-        elif cand.similarity is not None and cand.similarity < cfg.reject_below:
+        # unlike the vinyl over ALL its photos -> not a mark, even if a few close photos looked like it: part of a
+        # big red object (a bath mat, a toolbox) can look vinyl-sized in a photo (sim buildings 2026-12-03: three
+        # false confirmations at similarity 0.07-0.10; every real piece was >= 0.62)
+        if cand.similarity is not None and cand.similarity < cfg.reject_below:
             cand.passive = f"not a mark: unlike the vinyl (similarity {cand.similarity:.2f}; {looks(cand)})"
+        elif up_close.get(id(g[0])):
+            cand.passive = "confirmed up close"
         elif cand.frames >= cfg.strong_frames and cand.viewpoints >= cfg.strong_viewpoints and \
                 cand.ratio >= cfg.strong_ratio and (cand.similarity is None or cand.similarity >= cfg.similar_min):
             cand.passive = "strong"

@@ -220,7 +220,9 @@ vinyl / tape pieces each (floors and walls, every room) and 4-5 red objects that
 `scripts/building_missions.py` runs the real dog's code path in each (guard, navigator, detector, tracker, the
 distilled policy) and writes a 3-D LiDAR map (`analysis/lidar_map.py`: every full-height LiDAR point in 5 cm
 voxels -> `lidar_map.ply` + a 3-D / top view with the points of interest). Results: README, *Multi-room
-buildings*. Floor pieces 13/15 found, wall pieces 0/8, no false confirmations, 3.7-5.6 min, no collisions.
+buildings*. First run: floor pieces 14/16 + 1 probable, wall pieces 0/7, no false confirmations, 3.7-5.6 min
+(`docs/media/buildings/before_wall_fix/`). After the wall fixes below: 19/23 (wall 5/7, floor 14/16), no false
+confirmations, 4.5-10 min, no collisions.
 
 Fixed on the way (all apply to the real dog too):
 
@@ -233,7 +235,7 @@ Fixed on the way (all apply to the real dog too):
   office 2, meeting room). Stop is now offered only once the camera has seen 70 % of the floor and 50 % of the
   surfaces, or nothing is left to look at (`mission.min_camera_*` in `real_go2.yaml`, `--min-camera`).
   Without it: 11/23 pieces in 1.3-3.3 min (82-84 % mapped in two buildings;
-  `docs/media/buildings/ablation_no_stop_rule_summary.json`); with it 14/23 + 1 in 3.7-5.6 min (`summary.json`).
+  `docs/media/buildings/ablation_no_stop_rule_summary.json`); with it 14/23 + 1 in 3.7-5.6 min (`before_wall_fix/summary.json`).
   The two runs also differ in the cut-off-photo rule below, so this is not a clean comparison of the stop rule alone.
 * **Pieces cut off by the image edge.** Part of a 55 x 40 cm red bath mat looked vinyl-sized and was confirmed
   twice. A track now needs one uncut, vinyl-like photo (up to 2.6 m) besides its close ones; up close a tape
@@ -243,5 +245,41 @@ Fixed on the way (all apply to the real dog too):
   measured hollow; the sim uses 101 px and its own size band (9 cm piece 17-56, strip 50-110, mat / toy box
   280-920).
 
-Open: wall pieces (a level camera 37 cm up; viewpoints are chosen for floor coverage), a red toolbox face can pass
-for a strip (seen once), results vary between runs (one run per building so far).
+### Wall pieces (2026-12-03)
+
+0 of 7 wall pieces were found in the first run. Each step below was found by looking at the photos and depth of
+the misses and false confirmations (runs `outputs/buildings_v3_*` to `_v13_*`; the final one is in `docs/media/buildings/`):
+
+* **No depth on walls.** The real session's camera depth is the floor plane plus LiDAR points splatted into the
+  image. Close to a wall the simulated LiDAR's lowest ray passes above a piece 25-30 cm up (the real voxel map is
+  sparse low down too), so the piece got the floor-plane depth: dropped, or put on the floor behind the wall.
+  `RealGo2Session._map_depth` now casts each pixel column through the occupancy grid (which `run_mission` hands to
+  the session) and gives pixels that meet the first wall at 0-0.6 m height (`camera.map_depth_z`) its depth. A floor
+  hit beyond that wall is never used. With this alone: wall pieces 6/7 found, but 4 false confirmations.
+* **Through doorways.** The scan's +-2 deg fill makes walls reach a few cm into door gaps, so a red bin far down
+  the corridor took a door frame's depth and looked vinyl-sized. Map depth is not trusted within 4 deg of a jump
+  of more than 0.4 m (`camera.map_depth_edge_deg`, `map_depth_jump_m`).
+* **Unlike the vinyl overall.** A bath mat, a toolbox and a toy box were confirmed from a few close photos of part
+  of them; over all their photos their similarity was 0.07-0.10 (every real piece: >= 0.62). A candidate below
+  `reject_below` (0.35) is now "not a mark" even if its track was confirmed.
+* **Slivers behind edges.** A blob much nearer than the depth on either side of it (x 1.4 and +0.5 m) is the visible
+  part of something behind an edge (a fire extinguisher behind a rack): it counts as cut off
+  (`analysis/verify.occluded`). Pixels with no depth beside it are no evidence.
+* **Simulator camera model.** The sim harness stretched the 4:3, 75 deg sim image to the dog's 16:9 frame and used
+  the dog's 86.5 deg model: directions were up to ~5 deg off near the image edges (positions 10-20 cm off, depth
+  on the wrong columns). `vinyl_sim.yaml` now gives the sim camera's own model; floor pieces are placed within
+  0-2 cm instead of 8-19 cm. Sim only; the real dog keeps its calibration.
+* **Checks that cannot see.** A wall piece in a narrow pocket between a desk and a shelf was seen 3 times but never
+  checked: its only check spot was within 0.5 m of a frontier goal the dog had just visited, and visited goals were
+  blacklisted for checks too (now only unreachable ones are); the check spot then chosen was behind the shelf
+  corner, so check spots now need a line of sight on the map, and may be up to 1.8 m away
+  (`OptionConfig.check_far`) when no closer spot has room to turn.
+
+Tried and not kept: a stricter surface-coverage stop rule (0.65): missions of 5-10 min and a false confirmation, no
+more pieces; not stopping while any frontier is left (`--explore-all`): 6-10 min, the office still not fully
+explored; 80 % floor coverage: no gain in the office, one false confirmation.
+
+Open: the office's meeting room (behind its table) and store room (too cluttered for the dog's 0.45 m turning room)
+are skipped; the policy stops with frontiers left; mission times grew to 4.5-10 min (the warehouse hit the 10 min
+limit); one run per building, and results vary between runs. The training environment (`navigation/rl/`) still
+uses the old check-spot blacklist; the distilled policy was not retrained.

@@ -183,3 +183,57 @@ def test_backs_out_of_a_gap_too_narrow_to_turn_in():
     assert drive(omni=False)[0] is False                    # the old follower: pinned
     ok, gap = drive(omni=True)
     assert ok and gap >= GUARD["gap_m"] - 0.02
+
+
+def test_map_gives_wall_depth_where_the_lidar_has_no_points():
+    """A wall piece low on a wall must get the wall's depth from the map, not the floor beyond the wall
+    (sim buildings: with no LiDAR return there, every wall piece was dropped or put behind the wall)."""
+    from navigation.occupancy import OccupancyGrid
+    s = session(None, pose=(1.0, 2.0, 0.3, 0.0))          # no LiDAR points at all
+    grid = OccupancyGrid(origin=(0.0, 0.0), size=(4.0, 4.0))
+    r, c = grid.to_cell(np.array([[2.5, 2.0]]))
+    grid.logodds[:, c[0]:c[0] + 2] = 5.0                 # a wall across the room at x = 2.5
+    c = CFG["camera"]
+    u = c["width"] // 2
+    before = s.camera().depth_m.copy()
+    s.map_grid = grid
+    f = s.camera()
+    cam_x = 1.0 + c["translation"][0]
+    # a pixel looking slightly down at the wall: height between floor and the map band
+    v = next(v for v in range(c["height"] // 2, c["height"]) if np.isfinite(f.depth_m[v, u]) and
+             f.backproject(u, v)[2] < 0.35)
+    p = f.backproject(u, v)
+    assert p[0] == pytest.approx(2.5, abs=0.06) and 0.0 < p[2] < 0.35   # on the wall, not beyond it
+    assert not np.isfinite(before[v, u]) or before[v, u] > f.depth_m[v, u] + 0.1
+    assert f.depth_m[v, u] == pytest.approx(2.5 - cam_x, abs=0.08)
+
+
+def test_map_depth_is_not_trusted_beside_a_door_frame():
+    """Just past the end of a wall, a far object must not get the wall's depth (it would look vinyl-sized)."""
+    from navigation.occupancy import OccupancyGrid
+    s = session(None, pose=(1.0, 2.0, 0.3, 0.0))
+    grid = OccupancyGrid(origin=(0.0, 0.0), size=(6.0, 4.0))
+    r, c = grid.to_cell(np.array([[2.5, 2.0]]))
+    grid.logodds[:r[0], c[0]:c[0] + 2] = 5.0              # a wall at x = 2.5 that ends at y = 2.0 (the door is left)
+    s.map_grid = grid
+    d, beyond = s._map_depth(s.camera_pose(), grid)
+    u0 = CFG["camera"]["width"] // 2
+    v = CFG["camera"]["height"] // 2 + 40
+    assert np.isfinite(d[v, u0 + 150])                   # well inside the wall: trusted
+    assert not np.isfinite(d[v, u0 + 5])                 # right beside the wall's end: not trusted
+
+
+def test_no_floor_depth_behind_a_wall():
+    """Below the horizon, a pixel looking at a wall must never get the depth of the floor behind that wall."""
+    from navigation.occupancy import OccupancyGrid
+    s = session(None, pose=(1.0, 2.0, 0.3, 0.0))
+    grid = OccupancyGrid(origin=(0.0, 0.0), size=(8.0, 4.0))
+    r, c = grid.to_cell(np.array([[2.5, 2.0]]))
+    grid.logodds[:, c[0]:c[0] + 2] = 5.0                 # a wall at x = 2.5 across the view
+    s.map_grid = grid
+    f = s.camera()
+    cam_x = 1.0 + CFG["camera"]["translation"][0]
+    ok = np.isfinite(f.depth_m)
+    vv, uu = np.nonzero(ok)
+    p = f.backproject(uu, vv, f.depth_m[vv, uu])
+    assert p[:, 0].max() < 2.5 + 0.06                   # nothing placed beyond the wall

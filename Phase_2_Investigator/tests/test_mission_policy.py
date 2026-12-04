@@ -100,3 +100,40 @@ def test_a_track_needs_one_uncut_photo_to_be_confirmed():
     assert not tr.tracks[0].confirmed
     tr.add(10, [1.0, 0.0], [-1.0, 0.2], 0.9, payload=whole)   # a real piece: once seen whole, it confirms
     assert tr.tracks[0].confirmed
+
+
+def test_a_blob_in_front_of_a_far_background_counts_as_cut_off():
+    """A sliver of a far red object beside an edge (it took the edge's depth) is not a whole photo; a piece flat
+    on a wall, at the wall's depth, is."""
+    from types import SimpleNamespace
+    from analysis.verify import occluded
+    from sim_env.interfaces import CameraFrame, intrinsics_from_fovy
+    W, H = 320, 240
+    K = intrinsics_from_fovy(W, H, 60)
+    depth = np.full((H, W), 1.5, np.float32)                   # a wall 1.5 m ahead
+    f = CameraFrame(0.0, np.zeros((H, W, 3), np.uint8), depth, K, np.eye(4))
+    bbox = (150, 110, 12, 12)
+    b = SimpleNamespace(bbox=bbox, xyz=f.backproject(156, 116, 1.5))
+    assert not occluded(f, b)                                  # on the wall
+    depth[:, 162:] = 5.0                                       # the wall ends just right of it: open room behind
+    assert occluded(f, b)
+    depth[:, 162:] = np.inf                                    # nothing measured beside it: no evidence either way
+    assert not occluded(f, b)
+
+
+def test_check_spot_needs_a_clear_line_of_sight():
+    """The spot for checking a track must see it: not the nearest spot behind a shelf corner."""
+    from navigation.mission_policy import OptionConfig, check_spot, line_of_sight
+    from navigation.occupancy import OccupancyGrid
+    from navigation.planner import CostField
+    g = OccupancyGrid(origin=(0.0, 0.0), size=(6.0, 6.0))
+    g.logodds[:] = -2.0                                          # all free
+    g.seen[:] = True
+    r, c = g.to_cell(np.array([[3.0, 3.0]]))
+    g.logodds[r[0] - 20:r[0] + 1, c[0]:c[0] + 4] = 5.0           # a shelf: x 3.0-3.2, y 2.0-3.0
+    target = np.array([3.5, 3.4])
+    assert not line_of_sight(g, [[2.5, 2.3]], target)[0]         # behind the shelf
+    assert line_of_sight(g, [[2.5, 3.6]], target)[0]
+    fld = CostField(g, g.costmap(robot_radius=0.2), np.array([1.0, 4.5]))
+    xy, _ = check_spot(g, fld, g.obstacle_distance(), target, OptionConfig(min_clear=0.3))
+    assert line_of_sight(g, [xy], target)[0]

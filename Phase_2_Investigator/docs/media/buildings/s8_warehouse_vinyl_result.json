@@ -3,18 +3,18 @@
  "building": "csi_warehouse",
  "label": "CSI warehouse (12 x 9 m, storage bay + lab + office)",
  "policy": "mission_policy.pt",
- "mission_min": 3.73,
- "wall_min": 2.5,
- "decisions": 25,
- "path_m": 65.47,
+ "mission_min": 10.03,
+ "wall_min": 6.93,
+ "decisions": 65,
+ "path_m": 172.57,
  "collisions": 0,
- "floor_mapped_frac": 0.988,
+ "floor_mapped_frac": 0.977,
  "camera_coverage": {
-  "surfaces": 0.514,
-  "floor": 0.822
+  "surfaces": 0.497,
+  "floor": 0.803
  },
  "marks": 7,
- "confirmed": 5,
+ "confirmed": 6,
  "probable": 0,
  "false_confirmed": 0,
  "per_mark": [
@@ -27,10 +27,10 @@
     3.4,
     0.0
    ],
-   "photos": 9,
+   "photos": 21,
    "verdict": "confirmed",
    "candidate": "C4",
-   "error_m": 0.14
+   "error_m": 0.0
   },
   {
    "mark": "v2",
@@ -41,10 +41,10 @@
     5.6,
     0.0
    ],
-   "photos": 20,
+   "photos": 40,
    "verdict": "confirmed",
-   "candidate": "C1",
-   "error_m": 0.12
+   "candidate": "C2",
+   "error_m": 0.01
   },
   {
    "mark": "v3",
@@ -55,10 +55,10 @@
     3.4,
     0.25
    ],
-   "photos": 0,
-   "verdict": "never seen",
-   "candidate": null,
-   "error_m": null
+   "photos": 60,
+   "verdict": "confirmed",
+   "candidate": "C1",
+   "error_m": 0.05
   },
   {
    "mark": "v4",
@@ -69,10 +69,10 @@
     4.5,
     0.0
    ],
-   "photos": 72,
+   "photos": 62,
    "verdict": "confirmed",
    "candidate": "C0",
-   "error_m": 0.08
+   "error_m": 0.01
   },
   {
    "mark": "v5",
@@ -83,10 +83,10 @@
     1.6,
     0.0
    ],
-   "photos": 10,
+   "photos": 31,
    "verdict": "confirmed",
-   "candidate": "C2",
-   "error_m": 0.19
+   "candidate": "C3",
+   "error_m": 0.01
   },
   {
    "mark": "v6",
@@ -97,10 +97,10 @@
     4.5,
     0.3
    ],
-   "photos": 0,
-   "verdict": "never seen",
-   "candidate": null,
-   "error_m": null
+   "photos": 16,
+   "verdict": "confirmed",
+   "candidate": "C5",
+   "error_m": 0.04
   },
   {
    "mark": "v7",
@@ -111,39 +111,40 @@
     7.0,
     0.0
    ],
-   "photos": 11,
-   "verdict": "confirmed",
-   "candidate": "C3",
-   "error_m": 0.08
+   "photos": 2,
+   "verdict": "seen, not confirmed",
+   "candidate": null,
+   "error_m": null
   }
  ],
  "false": [],
  "rooms": {
   "storage bay": {
    "marks": 4,
-   "confirmed": 3,
+   "confirmed": 4,
    "probable": 0
   },
   "lab": {
    "marks": 2,
-   "confirmed": 1,
+   "confirmed": 2,
    "probable": 0
   },
   "site office": {
    "marks": 1,
-   "confirmed": 1,
+   "confirmed": 0,
    "probable": 0
   }
  },
  "verdicts": {
-  "confirmed": 5,
+  "confirmed": 6,
   "probable": 0,
   "unconfirmed": 0,
-  "rejected": 12
+  "rejected": 10
  },
  "stop_rule": {
   "min_camera_floor": 0.7,
-  "min_camera_surfaces": 0.5
+  "min_camera_surfaces": 0.5,
+  "stop_with_frontiers": true
  },
  "decision_log": [
   {
@@ -204,7 +205,7 @@
   {
    "t": 29.1,
    "kind": "view",
-   "n_options": 11,
+   "n_options": 12,
    "goal": [
     5.72,
     5.72
@@ -213,215 +214,659 @@
    "reached": true
   },
   {
-   "t": 34.6,
+   "t": 35.3,
    "kind": "view",
-   "n_options": 11,
+   "n_options": 12,
    "goal": [
     6.72,
     5.72
    ],
-   "dist": 1.16,
+   "dist": 1.18,
    "reached": true
   },
   {
-   "t": 40.0,
-   "kind": "frontier",
-   "n_options": 11,
+   "t": 39.9,
+   "kind": "view",
+   "n_options": 12,
    "goal": [
-    8.28,
+    7.22,
+    3.73
+   ],
+   "dist": 2.24,
+   "reached": true
+  },
+  {
+   "t": 50.0,
+   "kind": "frontier",
+   "n_options": 12,
+   "goal": [
+    8.52,
     2.42
    ],
-   "dist": 4.62,
+   "dist": 2.69,
    "reached": true
   },
   {
-   "t": 52.3,
+   "t": 58.1,
    "kind": "frontier",
-   "n_options": 13,
+   "n_options": 12,
    "goal": [
-    8.67,
+    8.72,
+    3.03
+   ],
+   "dist": 0.8,
+   "reached": true
+  },
+  {
+   "t": 59.9,
+   "kind": "frontier",
+   "n_options": 12,
+   "goal": [
+    9.52,
+    3.98
+   ],
+   "dist": 3.16,
+   "reached": true
+  },
+  {
+   "t": 66.3,
+   "kind": "frontier",
+   "n_options": 12,
+   "goal": [
+    8.52,
     3.53
    ],
-   "dist": 1.64,
+   "dist": 2.19,
    "reached": true
   },
   {
-   "t": 56.7,
-   "kind": "frontier",
+   "t": 71.3,
+   "kind": "check",
    "n_options": 13,
    "goal": [
-    9.62,
-    4.28
+    10.82,
+    3.82
+   ],
+   "dist": 3.49,
+   "reached": true
+  },
+  {
+   "t": 79.3,
+   "kind": "frontier",
+   "n_options": 12,
+   "goal": [
+    10.52,
+    3.68
+   ],
+   "dist": 0.15,
+   "reached": true
+  },
+  {
+   "t": 79.4,
+   "kind": "check",
+   "n_options": 12,
+   "goal": [
+    6.78,
+    3.48
+   ],
+   "dist": 6.68,
+   "reached": true
+  },
+  {
+   "t": 97.8,
+   "kind": "check",
+   "n_options": 12,
+   "goal": [
+    9.93,
+    5.68
+   ],
+   "dist": 8.73,
+   "reached": false
+  },
+  {
+   "t": 108.3,
+   "kind": "check",
+   "n_options": 11,
+   "goal": [
+    5.22,
+    5.03
+   ],
+   "dist": 2.88,
+   "reached": true
+  },
+  {
+   "t": 120.1,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.88,
+    7.32
    ],
    "dist": 2.79,
    "reached": true
   },
   {
-   "t": 62.1,
-   "kind": "frontier",
-   "n_options": 13,
-   "goal": [
-    9.72,
-    7.53
-   ],
-   "dist": 4.53,
-   "reached": true
-  },
-  {
-   "t": 72.0,
-   "kind": "check",
-   "n_options": 13,
-   "goal": [
-    8.62,
-    7.63
-   ],
-   "dist": 1.49,
-   "reached": true
-  },
-  {
-   "t": 78.4,
-   "kind": "check",
-   "n_options": 12,
-   "goal": [
-    6.88,
-    3.43
-   ],
-   "dist": 11.55,
-   "reached": true
-  },
-  {
-   "t": 105.8,
-   "kind": "check",
-   "n_options": 11,
-   "goal": [
-    4.93,
-    5.28
-   ],
-   "dist": 2.94,
-   "reached": true
-  },
-  {
-   "t": 114.9,
+   "t": 127.8,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
-    4.78,
-    7.38
-   ],
-   "dist": 2.6,
-   "reached": true
-  },
-  {
-   "t": 122.3,
-   "kind": "frontier",
-   "n_options": 10,
-   "goal": [
-    2.42,
-    7.42
-   ],
-   "dist": 2.85,
-   "reached": true
-  },
-  {
-   "t": 130.4,
-   "kind": "frontier",
-   "n_options": 10,
-   "goal": [
-    1.32,
+    3.38,
     7.48
    ],
-   "dist": 1.45,
+   "dist": 2.03,
    "reached": true
   },
   {
-   "t": 134.1,
+   "t": 133.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.42,
+    7.48
+   ],
+   "dist": 2.3,
+   "reached": true
+  },
+  {
+   "t": 139.5,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
     0.73,
     5.18
    ],
-   "dist": 3.26,
+   "dist": 3.34,
    "reached": true
   },
   {
-   "t": 142.2,
+   "t": 148.0,
+   "kind": "check",
+   "n_options": 11,
+   "goal": [
+    0.68,
+    4.68
+   ],
+   "dist": 0.7,
+   "reached": true
+  },
+  {
+   "t": 151.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.88,
+    3.08
+   ],
+   "dist": 2.58,
+   "reached": true
+  },
+  {
+   "t": 158.2,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.57,
+    3.18
+   ],
+   "dist": 1.21,
+   "reached": true
+  },
+  {
+   "t": 163.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.32,
+    3.08
+   ],
+   "dist": 0.62,
+   "reached": true
+  },
+  {
+   "t": 164.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.78,
+    7.48
+   ],
+   "dist": 4.62,
+   "reached": true
+  },
+  {
+   "t": 176.4,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
     0.53,
-    2.62
+    3.68
    ],
-   "dist": 2.89,
+   "dist": 3.8,
    "reached": true
   },
   {
-   "t": 149.8,
+   "t": 189.7,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
     5.28,
     0.68
    ],
-   "dist": 6.13,
+   "dist": 7.16,
    "reached": true
   },
   {
-   "t": 166.3,
+   "t": 208.9,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
-    10.07,
+    2.12,
+    1.52
+   ],
+   "dist": 3.38,
+   "reached": true
+  },
+  {
+   "t": 220.0,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.53,
+    1.68
+   ],
+   "dist": 1.92,
+   "reached": true
+  },
+  {
+   "t": 225.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.22,
+    1.52
+   ],
+   "dist": 0.57,
+   "reached": true
+  },
+  {
+   "t": 226.8,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.78,
+    0.53
+   ],
+   "dist": 1.31,
+   "reached": true
+  },
+  {
+   "t": 232.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    7.28,
+    4.32
+   ],
+   "dist": 7.71,
+   "reached": true
+  },
+  {
+   "t": 253.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    6.78,
+    2.17
+   ],
+   "dist": 2.2,
+   "reached": true
+  },
+  {
+   "t": 261.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    10.22,
+    1.82
+   ],
+   "dist": 3.94,
+   "reached": true
+  },
+  {
+   "t": 273.2,
+   "kind": "check",
+   "n_options": 11,
+   "goal": [
+    9.02,
     1.92
    ],
-   "dist": 8.79,
-   "reached": false
-  },
-  {
-   "t": 181.9,
-   "kind": "frontier",
-   "n_options": 10,
-   "goal": [
-    5.68,
-    7.88
-   ],
-   "dist": 5.55,
+   "dist": 1.12,
    "reached": true
   },
   {
-   "t": 196.4,
+   "t": 284.9,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
-    11.42,
-    7.58
+    7.48,
+    1.38
    ],
-   "dist": 17.22,
-   "reached": false
+   "dist": 4.1,
+   "reached": true
   },
   {
-   "t": 207.9,
+   "t": 294.9,
    "kind": "frontier",
    "n_options": 10,
    "goal": [
-    3.18,
+    7.48,
+    5.78
+   ],
+   "dist": 4.81,
+   "reached": true
+  },
+  {
+   "t": 309.7,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    7.28,
+    6.93
+   ],
+   "dist": 1.7,
+   "reached": true
+  },
+  {
+   "t": 314.1,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.92,
+    3.23
+   ],
+   "dist": 6.07,
+   "reached": true
+  },
+  {
+   "t": 332.6,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.32,
+    0.88
+   ],
+   "dist": 4.87,
+   "reached": true
+  },
+  {
+   "t": 346.0,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.53,
+    2.38
+   ],
+   "dist": 1.69,
+   "reached": true
+  },
+  {
+   "t": 352.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.42,
     3.73
    ],
-   "dist": 5.68,
+   "dist": 1.86,
    "reached": true
   },
   {
-   "t": 223.6,
-   "kind": "stop",
-   "n_options": 11,
-   "goal": null,
-   "dist": 0.0
+   "t": 357.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.68,
+    5.28
+   ],
+   "dist": 3.14,
+   "reached": true
+  },
+  {
+   "t": 366.6,
+   "kind": "view",
+   "n_options": 10,
+   "goal": [
+    2.23,
+    5.72
+   ],
+   "dist": 0.9,
+   "reached": true
+  },
+  {
+   "t": 370.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    5.98,
+    6.98
+   ],
+   "dist": 4.53,
+   "reached": true
+  },
+  {
+   "t": 382.1,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    5.72,
+    7.72
+   ],
+   "dist": 1.12,
+   "reached": true
+  },
+  {
+   "t": 385.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.38,
+    7.48
+   ],
+   "dist": 1.46,
+   "reached": true
+  },
+  {
+   "t": 390.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.38,
+    8.22
+   ],
+   "dist": 3.47,
+   "reached": true
+  },
+  {
+   "t": 399.2,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.17,
+    3.73
+   ],
+   "dist": 6.61,
+   "reached": true
+  },
+  {
+   "t": 417.1,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.42,
+    5.93
+   ],
+   "dist": 3.82,
+   "reached": true
+  },
+  {
+   "t": 429.8,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.53,
+    4.43
+   ],
+   "dist": 1.63,
+   "reached": true
+  },
+  {
+   "t": 437.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.53,
+    0.62
+   ],
+   "dist": 4.29,
+   "reached": true
+  },
+  {
+   "t": 448.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.53,
+    6.98
+   ],
+   "dist": 6.43,
+   "reached": true
+  },
+  {
+   "t": 467.5,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    1.98,
+    7.48
+   ],
+   "dist": 2.24,
+   "reached": true
+  },
+  {
+   "t": 473.0,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.57,
+    6.08
+   ],
+   "dist": 2.64,
+   "reached": true
+  },
+  {
+   "t": 481.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    0.82,
+    6.52
+   ],
+   "dist": 0.41,
+   "reached": true
+  },
+  {
+   "t": 482.8,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    3.88,
+    8.38
+   ],
+   "dist": 4.72,
+   "reached": true
+  },
+  {
+   "t": 497.3,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    2.62,
+    7.48
+   ],
+   "dist": 1.43,
+   "reached": true
+  },
+  {
+   "t": 504.1,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    5.58,
+    3.48
+   ],
+   "dist": 6.61,
+   "reached": true
+  },
+  {
+   "t": 523.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    6.48,
+    6.88
+   ],
+   "dist": 3.63,
+   "reached": true
+  },
+  {
+   "t": 535.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.32,
+    1.48
+   ],
+   "dist": 6.68,
+   "reached": true
+  },
+  {
+   "t": 555.2,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    4.48,
+    5.28
+   ],
+   "dist": 4.91,
+   "reached": true
+  },
+  {
+   "t": 569.4,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    9.52,
+    1.92
+   ],
+   "dist": 7.57,
+   "reached": true
+  },
+  {
+   "t": 588.9,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    7.48,
+    0.53
+   ],
+   "dist": 6.07,
+   "reached": true
   }
  ],
  "lidar_map": {
-  "voxels": 120588,
+  "voxels": 139823,
   "voxel_m": 0.05,
-  "scans": 419,
+  "scans": 1145,
   "bounds_min": [
    0.02,
    -0.02,

@@ -39,6 +39,8 @@ class OptionConfig:
     view_min_gain: int = 25           # unseen cells a viewpoint must show
     view_range: float = 2.5
     check_dist: tuple = (0.8, 1.3)    # stand this far from a track to check it
+    check_far: float = 1.8            # ... or up to this far when no spot that close has room to turn (a piece in a
+                                      # narrow pocket between furniture: sim apartment study, 2026-12-03)
     check_min_sim: float = 0.40
     frontier_min_cells: int = 6
     # stop rule (2026-12-03, buildings): LiDAR maps a room from its doorway, so the map looks finished long before
@@ -47,6 +49,10 @@ class OptionConfig:
     # much floor and surface (walls, furniture faces), or when no frontier / viewpoint is left. 0 = off.
     min_camera_floor: float = 0.0
     min_camera_surfaces: float = 0.0
+    # (2026-12-03, buildings) camera coverage only counts the map built so far, so a room never entered does not
+    # count against it: the policy (distilled on single rooms) stopped with 6 frontiers left and never entered the
+    # office's store room or meeting room. False: stop is not offered while a reachable frontier is left.
+    stop_with_frontiers: bool = True
 
 
 @dataclass
@@ -79,8 +85,12 @@ def _goal_near(grid, field, clear, cells, min_clear, max_cells_away=12):
 
 
 def make_options(grid, field, cov, tracker, robot_xy, robot_yaw, cfg: OptionConfig | None = None, rng=None,
-                 blacklist=()):
-    """All options at this decision (stop always included)."""
+                 blacklist=(), failed=None):
+    """All options at this decision (stop always included). blacklist: goals already visited or unreachable (no
+    frontier / view there again); failed: only the unreachable ones (default: all of blacklist), which also rule out
+    check spots. A check spot next to a frontier just visited is fine: sim apartment, 2026-12-03, a wall piece seen
+    3 times was never checked because its only check spot was 0.15 m from a visited frontier goal."""
+    failed = blacklist if failed is None else failed
     cfg = cfg or OptionConfig()
     rng = rng if rng is not None else np.random.default_rng(0)
     clear = grid.obstacle_distance()
@@ -129,7 +139,7 @@ def make_options(grid, field, cov, tracker, robot_xy, robot_yaw, cfg: OptionConf
         for t in [t for t in tracker.promising(min_sim=cfg.check_min_sim)
                   if getattr(t, "checks", 0) < 1][:cfg.max_checks]:
             got = check_spot(grid, field, clear, t.xy, cfg)
-            if got is None or banned(got[0]):
+            if got is None or any(np.linalg.norm(got[0] - np.asarray(b)) < 0.5 for b in failed):
                 continue
             opts.append(Option("check", got[0], t.xy.copy(), got[1], 0.0, t))
     opts.append(Option("stop"))
@@ -137,18 +147,47 @@ def make_options(grid, field, cov, tracker, robot_xy, robot_yaw, cfg: OptionConf
 
 
 def check_spot(grid, field, clear, target_xy, cfg):
-    """Reachable spot check_dist away from target_xy with room to turn. (xy, path m) or None."""
+    """Reachable spot check_dist away from target_xy with room to turn (else up to check_far). (xy, path m) or None."""
+    got = _check_spot(grid, field, clear, target_xy, cfg.check_dist, cfg.min_clear)
+    if got is None and cfg.check_far > cfg.check_dist[1]:
+        got = _check_spot(grid, field, clear, target_xy, (cfg.check_dist[0], cfg.check_far), cfg.min_clear)
+    return got
+
+
+def _check_spot(grid, field, clear, target_xy, dist, min_clear):
     r, c = grid.to_cell(target_xy)
-    k = int(cfg.check_dist[1] / grid.res) + 1
+    k = int(dist[1] / grid.res) + 1
     rr, cc = np.mgrid[max(r - k, 0):min(r + k + 1, grid.shape[0]), max(c - k, 0):min(c + k + 1, grid.shape[1])]
     d_t = np.hypot(rr - r, cc - c) * grid.res
-    ok = (d_t >= cfg.check_dist[0]) & (d_t <= cfg.check_dist[1]) & np.isfinite(field.cum[rr, cc]) & \
-         (clear[rr, cc] >= cfg.min_clear)
+    ok = (d_t >= dist[0]) & (d_t <= dist[1]) & np.isfinite(field.cum[rr, cc]) & (clear[rr, cc] >= min_clear)
     if not ok.any():
         return None
+    # the track must be in sight from there (sim apartment study: from the nearest spot a shelf corner hid the piece)
+    cand = np.stack([rr[ok], cc[ok]], 1)
+    sight = line_of_sight(grid, grid.to_xy(cand[:, 0], cand[:, 1]), target_xy)
+    if sight.any():
+        keep = np.zeros_like(ok)
+        keep[ok] = sight
+        ok = keep
     cost = field.cum[rr[ok], cc[ok]] * grid.res + 0.5 * np.abs(d_t[ok] - 1.0)
     i = int(np.argmin(cost))
     return grid.to_xy(rr[ok][i], cc[ok][i]), float(field.cum[rr[ok][i], cc[ok][i]] * grid.res)
+
+
+def line_of_sight(grid, from_xy, target_xy, skip_end=0.15):
+    """(N,) bool: no occupied map cell between each from_xy and target_xy (the last skip_end m, where the target
+    itself may sit on a wall, is not checked)."""
+    p = np.asarray(from_xy, float).reshape(-1, 2)
+    q = np.asarray(target_xy, float)[:2]
+    d = np.linalg.norm(q - p, axis=1)
+    n = max(2, int(d.max() / (grid.res * 0.5)) + 1)
+    f = np.linspace(0.0, 1.0, n)
+    pts = p[:, None, :] + (q - p)[:, None, :] * f[None, :, None]
+    r, c = grid.to_cell(pts)
+    inside = grid.inside(r, c)
+    occ = grid.occupied()[np.where(inside, r, 0), np.where(inside, c, 0)] & inside
+    occ &= (1.0 - f[None, :]) * d[:, None] > skip_end
+    return ~occ.any(1)
 
 
 def global_state(grid, cov, tracker, t_elapsed, n_frontier_cells):
@@ -270,13 +309,15 @@ def run_mission(nav, tracker, policy, max_time=420.0, cfg: OptionConfig | None =
         wz = getattr(nav, "limits", NAV_LIMITS).wz
         for _ in range(int(2 * math.pi / wz / 0.1)):
             nav.tick(0, 0, wz)
-    decisions, blacklist = [], []
+    if hasattr(nav.sim, "map_grid"):                 # the real session: wall depth from the map (low wall pieces)
+        nav.sim.map_grid = nav.grid
+    decisions, blacklist, failed = [], [], []
     while nav.sim.time - t0 < max_time:
         st = nav.sim.state()
         nav._dist = nav.grid.obstacle_distance()
         fld = nav.field(nav.tight_radius)
         tracker.merge()
-        opts = make_options(nav.grid, fld, nav.coverage, tracker, st.position[:2], st.yaw, cfg, rng, blacklist)
+        opts = make_options(nav.grid, fld, nav.coverage, tracker, st.position[:2], st.yaw, cfg, rng, blacklist, failed)
         featurize(opts, st.position[:2], st.yaw)
         from navigation.frontier import frontier_cells
         g = global_state(nav.grid, nav.coverage, tracker, nav.sim.time - t0, int(frontier_cells(nav.grid).sum()))
@@ -284,6 +325,8 @@ def run_mission(nav, tracker, policy, max_time=420.0, cfg: OptionConfig | None =
         if (cov["floor"] < cfg.min_camera_floor or cov["surfaces"] < cfg.min_camera_surfaces) and \
                 any(x.kind in ("frontier", "view") for x in opts):
             opts = [x for x in opts if x.kind != "stop"]          # not done looking yet
+        if not cfg.stop_with_frontiers and any(x.kind == "frontier" for x in opts):
+            opts = [x for x in opts if x.kind != "stop"]          # unexplored space left (maybe a whole room)
         k = policy.choose(opts, g)
         o = opts[k]
         rec = {"t": round(nav.sim.time - t0, 1), "kind": o.kind, "n_options": len(opts),
@@ -304,6 +347,8 @@ def run_mission(nav, tracker, policy, max_time=420.0, cfg: OptionConfig | None =
                 nav.hold(0.6)                       # a few sharp frames of it
         if not ok or o.kind in ("frontier", "view"):
             blacklist.append(o.goal)                # visited or unreachable: not offered again
+        if not ok:
+            failed.append(o.goal)
         if o.kind == "check" and o.track is not None:
             o.track.checks = getattr(o.track, "checks", 0) + 1
         rec["reached"] = bool(ok)
