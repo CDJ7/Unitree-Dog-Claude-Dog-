@@ -45,6 +45,15 @@ class POIDetectorConfig:
     max_region_frac: float = 0.15      # a "stain" covering more of the image than this is a surface, not a stain
     merge_px: int = 6                  # stain pixels this close (dilation radius) form one region
     min_dot_px: int = 4                # a region needs this many stain pixels (one stray pixel is noise)
+    # Two pieces closer than merge_px become one region, whose outline they fill badly (real dog 2026-12-05: two
+    # floor pieces side by side, fill 0.25-0.49 -> similarity 0, rejected). A FLOOR region with 2+ separate parts, each
+    # at least split_min_share of the largest, is split into one blob per part when it fills its rotated rectangle
+    # less than split_fill_ratio x its parts' median fill. A piece cut by a glare stripe still fills its outline
+    # nearly as well as its halves do (16 px square, 2 px stripe: 0.88 vs 1.0): kept whole. 0 = never split.
+    # Walls / furniture are never split: there the split turned the lab's red clutter (terminal blocks, a
+    # toolbox, patterned clothes) into vinyl-like parts, and a wall piece seen face-on is one region anyway.
+    split_fill_ratio: float = 0.8
+    split_min_share: float = 0.15
     max_depth_m: float = 4.0           # stains further than this are not localised reliably
     stain_surfaces: tuple | None = None  # keep only stains on these surfaces (e.g. ("floor",)); None = all
     # per surface: a stain's pixels must have at least this mean saturation (e.g. {"wall": 110}: red vinyl seen
@@ -79,6 +88,8 @@ class StainBlob:
     hue: float | None = None           # median hue of its pixels, OpenCV units, wrapped: red ~0, orange ~10
     sat: float | None = None           # median saturation of its pixels
     fill: float | None = None          # its pixels / its tightest rotated rectangle: ~0.8+ for a square piece
+    parts: list | None = None          # separate pieces this region may be (see _split_pieces); used on the floor
+    pix: tuple | None = None           # (ys, xs) of a part's pixels (a part has no region id of its own)
 
 
 @dataclass
@@ -167,8 +178,37 @@ class POIDetector:
             too_big = stats[i][4] > self.cfg.max_region_frac * dots.size
             if counts[i] >= self.cfg.min_dot_px and vivid_counts[i] < self.cfg.max_vivid_px and not too_big:
                 x, y, w, h, _ = stats[i]
-                out.append(StainBlob((int(x), int(y), int(w), int(h)), int(counts[i]), region=i))
+                bbox = (int(x), int(y), int(w), int(h))
+                out.append(StainBlob(bbox, int(counts[i]), region=i, parts=self._split_pieces(lab, i, bbox)))
         return out, lab
+
+    def _split_pieces(self, lab, i, bbox):
+        """Region i as separate pieces (blobs carrying their own pixels), or None if it looks like one piece."""
+        if self.cfg.split_fill_ratio <= 0:
+            return None
+        x, y, w, h = bbox
+        sub = lab[y:y + h, x:x + w] == i
+        m, cl, cs, _ = cv2.connectedComponentsWithStats(sub.astype(np.uint8), connectivity=8)
+        if m < 3:
+            return None
+        biggest = cs[1:, 4].max()
+        keep = [j for j in range(1, m) if cs[j][4] >= max(self.cfg.min_dot_px, self.cfg.split_min_share * biggest)]
+        if len(keep) < 2:
+            return None
+        def fill(mask):
+            ys, xs = np.nonzero(mask)
+            (_, _), (rw, rh), _ = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
+            return len(xs) / max((rw + 1) * (rh + 1), 1.0)
+        parts = float(np.median([fill(cl == j) for j in keep]))
+        if fill(sub) >= self.cfg.split_fill_ratio * parts:
+            return None                                   # fills its outline like one piece (maybe cut by glare)
+        out = []
+        for j in keep:
+            bx, by, bw, bh, area = cs[j]
+            ys, xs = np.nonzero(cl == j)
+            out.append(StainBlob((int(x + bx), int(y + by), int(bw), int(bh)), int(area), region=i,
+                                 pix=(ys + y, xs + x)))
+        return out
 
     # ------------------------------------------------------------------ objects
     def objects(self, rgb):
@@ -192,15 +232,27 @@ class POIDetector:
             x1, y1, x2, y2 = (int(round(v)) for v in o.bbox)
             o.xyz = self._world_of_region(frame, slice(max(y1, 0), max(y2, y1 + 1)), slice(max(x1, 0), max(x2, x1 + 1)))
         blobs, lab = self.stains(rgb)
-        keep, sat, hue = [], None, None
-        for b in blobs:
+        keep, hsv = [], {}
+
+        def chan(k):                                      # lazy HSV channels: 0 hue (int16), 1 saturation
+            if k not in hsv:
+                full = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+                hsv[0], hsv[1] = full[..., 0].astype(np.int16), full[..., 1]
+            return hsv[k]
+
+        todo = list(blobs)
+        while todo:
+            b = todo.pop(0)
             x, y, w, h = b.bbox
             cx, cy = x + w / 2, y + h / 2
             if any(o.label in self.cfg.not_stain_labels and o.bbox[0] <= cx <= o.bbox[2] and o.bbox[1] <= cy <= o.bbox[3]
                    for o in objs):
                 continue                                  # a red object, not a stain
-            ys, xs = np.nonzero(lab[y:y + h, x:x + w] == b.region)
-            ys, xs = ys + y, xs + x
+            if b.pix is not None:
+                ys, xs = b.pix
+            else:
+                ys, xs = np.nonzero(lab[y:y + h, x:x + w] == b.region)
+                ys, xs = ys + y, xs + x
             d = depth[ys, xs]
             ok = np.isfinite(d) & (d > 0.05) & (d < self.cfg.max_depth_m)
             if ok.sum() < 3:
@@ -209,23 +261,19 @@ class POIDetector:
             b.xyz = np.median(pts, axis=0)
             b.normal = self._normal(frame, int(cx), int(cy))
             b.surface = self._surface(b.xyz, b.normal)
+            if b.parts and b.surface == "floor":
+                todo[:0] = b.parts                        # separate pieces side by side on the floor: one blob each
+                continue
             if self.cfg.stain_surfaces is not None and b.surface not in self.cfg.stain_surfaces:
                 continue
             need = (self.cfg.min_mean_sat or {}).get(b.surface)
-            if need is not None:
-                if sat is None:
-                    sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 1]
-                if float(sat[ys, xs].mean()) < need:
-                    continue
+            if need is not None and float(chan(1)[ys, xs].mean()) < need:
+                continue
             dm = float(np.median(d[ok]))
             b.area_cm2 = b.area_px * dm * dm / (frame.K[0, 0] * frame.K[1, 1]) * 1e4
-            if hue is None:
-                hue = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 0].astype(np.int16)
-            hh = hue[ys, xs]
+            hh = chan(0)[ys, xs]
             b.hue = float(np.median(np.where(hh >= 90, hh - 180, hh)))
-            if sat is None:
-                sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 1]
-            b.sat = float(np.median(sat[ys, xs]))
+            b.sat = float(np.median(chan(1)[ys, xs]))
             (_, _), (rw, rh), _ = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
             b.fill = float(min(1.0, len(xs) / max((rw + 1) * (rh + 1), 1.0)))
             keep.append(b)
