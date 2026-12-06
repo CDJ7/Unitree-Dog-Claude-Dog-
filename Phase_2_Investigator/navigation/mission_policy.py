@@ -372,3 +372,23 @@ class PhasedPolicy:
         s = np.zeros(len(opts), np.float32)
         s[self.choose(opts, g)] = 1.0
         return s
+
+
+class ExploreFirstPolicy:
+    """Map the whole room first, then look: while any frontier is offered, only frontiers are considered (in the
+    inner policy's own order); after that the inner policy chooses as usual (views, checks, stop). The photo tour
+    after the mission goes back to every piece (navigation/photo_tour.py), so checks during exploration are
+    detours (real dog 2026-12-05, user: "explore the whole room, try to be as quick as possible")."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def scores(self, opts, g):
+        s = np.asarray(self.inner.scores(opts, g), np.float32)
+        fr = np.array([o.kind == "frontier" for o in opts])
+        if fr.any():
+            s = np.where(fr, s, -np.inf).astype(np.float32)
+        return s
+
+    def choose(self, opts, g, rng=None):
+        return int(np.argmax(self.scores(opts, g)))

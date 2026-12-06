@@ -1,0 +1,214 @@
+{
+ "reconstruction": {
+  "attack": {
+   "name": "attack",
+   "xy": [
+    -0.5092814544812562,
+    -0.8710005557351527
+   ],
+   "confidence": 1.0,
+   "why": "Standing at the heaviest raised spatter (24 units on 2 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it."
+  },
+  "finals": [
+   {
+    "name": "collapsed near the attack",
+    "xy": [
+     -0.5092814544812562,
+     -0.8710005557351527
+    ],
+    "confidence": 0.5,
+    "why": "No floor staining near the attack spot: the victim most likely went down where attacked."
+   },
+   {
+    "name": "moved along the trail",
+    "xy": [
+     -3.283681418516452,
+     -0.6641313022376132
+    ],
+    "confidence": 0.4,
+    "why": "End of a 2-group floor trail 2.8 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead)."
+   }
+  ],
+  "trail": [
+   [
+    -1.9583215416563091,
+    -0.4551003695865144
+   ],
+   [
+    -3.283681418516452,
+    -0.6641313022376132
+   ]
+  ],
+  "evidence": {
+   "spatter": [
+    "S2",
+    "S4"
+   ],
+   "fallout": [
+    "S5"
+   ],
+   "trail": [
+    "S3",
+    "S1"
+   ]
+  },
+  "weapons": [],
+  "summary": [
+   "Likely attack spot: (-0.51, -0.87) m, confidence 100%. Standing at the heaviest raised spatter (24 units on 2 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it.",
+   "Most likely final location (collapsed near the attack): (-0.51, -0.87) m, confidence 50%. No floor staining near the attack spot: the victim most likely went down where attacked.",
+   "Alternative final location (moved along the trail): (-3.28, -0.66) m, confidence 40%. End of a 2-group floor trail 2.8 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead).",
+   "Trail of 2 floor stain groups leading 2.8 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way)."
+  ]
+ },
+ "verification": {
+  "confirmed": 6,
+  "probable": 0,
+  "unconfirmed": 1,
+  "rejected": 19
+ },
+ "windows": {
+  "window_detections": 0,
+  "window_cells": 0,
+  "wall_cells": 6941,
+  "segments": []
+ },
+ "navigation": {
+  "sim_time_s": 104.4,
+  "wall_time_s": null,
+  "path_length_m": 14.9,
+  "known_free_m2": 19.27,
+  "camera_coverage": {
+   "surfaces": 0.43,
+   "floor": 0.695
+  },
+  "n_collisions": 0,
+  "safety_stops": 0
+ },
+ "ended_in_phase": "done",
+ "minutes": 1.7,
+ "camera": {
+  "frames": 176,
+  "frames_missed": 0,
+  "detection_errors": 0,
+  "detect_ms_median": 26.8
+ },
+ "decisions": [
+  {
+   "t": 8.8,
+   "kind": "frontier",
+   "n_options": 10,
+   "goal": [
+    -1.55,
+    0.35
+   ],
+   "dist": 1.45,
+   "reached": true
+  },
+  {
+   "t": 13.9,
+   "kind": "check",
+   "n_options": 8,
+   "goal": [
+    -1.85,
+    0.5
+   ],
+   "dist": 0.58,
+   "reached": true
+  },
+  {
+   "t": 15.8,
+   "kind": "frontier",
+   "n_options": 9,
+   "goal": [
+    -3.05,
+    0.4
+   ],
+   "dist": 1.35,
+   "reached": true
+  },
+  {
+   "t": 19.8,
+   "kind": "check",
+   "n_options": 10,
+   "goal": [
+    -1.25,
+    -0.2
+   ],
+   "dist": 1.9,
+   "reached": true
+  },
+  {
+   "t": 28.9,
+   "kind": "frontier",
+   "n_options": 5,
+   "goal": [
+    -4.05,
+    -0.45
+   ],
+   "dist": 2.89,
+   "reached": true
+  },
+  {
+   "t": 39.3,
+   "kind": "frontier",
+   "n_options": 5,
+   "goal": [
+    0.15,
+    -0.25
+   ],
+   "dist": 4.1,
+   "reached": true
+  },
+  {
+   "t": 54.6,
+   "kind": "check",
+   "n_options": 5,
+   "goal": [
+    -2.05,
+    -0.15
+   ],
+   "dist": 2.05,
+   "reached": true
+  },
+  {
+   "t": 70.2,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -2.2,
+    0.1
+   ],
+   "dist": 0.42,
+   "reached": true
+  },
+  {
+   "t": 78.9,
+   "kind": "check",
+   "n_options": 3,
+   "goal": [
+    -2.2,
+    -0.05
+   ],
+   "dist": 0.05,
+   "reached": true
+  },
+  {
+   "t": 85.6,
+   "kind": "view",
+   "n_options": 2,
+   "goal": [
+    -0.7,
+    0.1
+   ],
+   "dist": 1.56,
+   "reached": true
+  },
+  {
+   "t": 97.7,
+   "kind": "stop",
+   "n_options": 1,
+   "goal": null,
+   "dist": 0.0
+  }
+ ]
+}

@@ -1,0 +1,89 @@
+2026-12-05 17:55:32,712 INFO    real_mission: Connecting to 192.168.0.10 ...
+2026-12-05 17:55:35,550 INFO    real_go2: Switching motion mode from mcf to 'normal' (the dog may stand up)
+2026-12-05 17:55:40,565 INFO    main_wifi: Subscribed to rt/utlidar/voxel_map_compressed and rt/utlidar/robot_pose
+2026-12-05 17:55:40,612 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:40,678 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:40,747 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:40,777 INFO    real_mission: LiDAR map: 60763 points. Pose: [-0.23, 0.57, 0.32, -1.37]
+2026-12-05 17:55:40,822 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,016 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,020 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,042 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,095 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,167 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,235 WARNING aiortc.rtcrtpreceiver: RTCRtpReceiver(video) failed to decode H264 frame: [Errno 1094995529] Invalid data found when processing input: 'avcodec_send_packet()'
+2026-12-05 17:55:41,812 INFO    gpu: Device: cuda (NVIDIA RTX 4000 Ada Generation Laptop GPU, 11.6 GB)
+/home/linux1/go2venv/lib/python3.12/site-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+2026-12-05 17:55:45,535 INFO    poi_detector: YOLO-World weights/yolov8s-worldv2.pt on cuda, 23 classes + structure ['window', 'glass door']
+2026-12-05 17:55:45,548 INFO    real_mission: Built-in obstacle avoidance OFF for the mission (10 cm guard active)
+2026-12-05 17:55:47,058 INFO    real_mission: Mission (one decision loop, policy mission_policy.pt, up to 600 s; SPACE = stop)
+2026-12-05 17:55:47,058 INFO    real_mission: Stop rule: camera must have seen 70% of the floor and 50% of the walls
+🕒 WebRTC connection        : 🟡 started       (17:55:35)
+🕒 Lidar Decoder            : 🧊 LibVoxelDecoder (17:55:35)
+🕒 Signaling State          : 🟡 have-local-offer (17:55:35)
+🕒 ICE Gathering State      : 🟡 gathering     (17:55:35)
+🕒 ICE Gathering State      : 🟢 complete      (17:55:35)
+🕒 LAN Signaling Method     : 🆕 con_notify (192.168.0.10:9991) (17:55:35)
+🕒 Signaling State          : 🟢 stable        (17:55:35)
+🕒 ICE Connection State     : 🔵 checking      (17:55:35)
+🕒 Peer Connection State    : 🔵 connecting    (17:55:35)
+🕒 ICE Connection State     : 🟢 completed     (17:55:35)
+🕒 Peer Connection State    : 🟢 connected     (17:55:35)
+🕒 Data Channel Verification: ✅ OK            (17:55:35)
+🕒 Robot Connection Mode    : 📡 STA-L         (17:55:36)
+Video channel: on
+🕒 Lidar Decoder            : 🧊 NativeDecoder (17:55:40)
+DisableTrafficSavings: on
+[nav t=  15.3s] decision 1: frontier -> [-1.55, 0.35] (1.5 m)  [f, f, f, f, v, v, v, v, c, c]
+[nav t=  20.4s] decision 2: check -> [-1.85, 0.5] (0.6 m) track sim 0.9743568923306354 5 photos  [f, v, v, v, v, c, c, c]
+[nav t=  22.3s] decision 3: frontier -> [-3.05, 0.4] (1.4 m)  [f, f, f, v, v, v, v, c, c]
+[nav t=  26.2s] decision 4: check -> [-1.25, -0.2] (1.9 m) track sim 0.9581149771049283 2 photos  [f, f, f, v, v, v, v, c, c, c]
+[nav t=  35.4s] decision 5: frontier -> [-4.05, -0.45] (2.9 m)  [f, v, v, v, v]
+[nav t=  45.8s] decision 6: frontier -> [0.15, -0.25] (4.1 m)  [f, v, v, v, v]
+[nav t=  61.1s] decision 7: check -> [-2.05, -0.15] (2.1 m) track sim 0.7254870875703996 3 photos  [v, v, v, v, c]
+[nav t=  65.1s] most vinyl-like so far: (-2.9,1.1) sim 0.96 9 photos; (-0.1,-0.8) sim 0.93 9 photos; (-0.6,-0.8) sim 0.82 10 photos; (-0.4,-0.7) sim 0.8 8 photos; (-1.9,-0.4) sim 0.7 9 photos
+[nav t=  76.7s] decision 8: view -> [-2.2, 0.1] (0.4 m)  [v, v, v, v]
+[nav t=  85.4s] decision 9: check -> [-2.2, -0.05] (0.1 m) track sim 0.5504981003002214 6 photos  [v, v, c]
+[nav t=  92.1s] decision 10: view -> [-0.7, 0.1] (1.6 m)  [v, v]
+[nav t= 104.2s] decision 11: stop  [s]
+[nav t= 104.3s] verification: 26 candidates from 368 sightings: C0 33f/35v, C1 23f/30v, C2 8f/22v, C3 15f/17v, C4 9f/27v, C5 31f/33v, C6 3f/24v, C7 14f/34v, C8 3f/3v, C9 2f/16v, C10 40f/41v, C11 4f/24v
+2026-12-05 17:57:24,879 INFO    real_mission: Built-in obstacle avoidance back ON
+
+  C0   confirmed   at (-3.22, -1.08) m   33 photos /  35 in view  seen up close and vinyl-like in several photos from different viewpoints (33 photos, similarity 0.78)
+  C1   confirmed   at (-3.28, -0.66) m   23 photos /  30 in view  seen up close and vinyl-like in several photos from different viewpoints (23 photos, similarity 0.76)
+  C2   confirmed   at (-0.40, -0.96) m    8 photos /  22 in view  seen up close and vinyl-like in several photos from different viewpoints (8 photos, similarity 0.95)
+  C3   confirmed   at (-1.96, -0.46) m   15 photos /  17 in view  seen up close and vinyl-like in several photos from different viewpoints (15 photos, similarity 0.7)
+  C4   confirmed   at (-0.68, -0.74) m    9 photos /  27 in view  seen up close and vinyl-like in several photos from different viewpoints (9 photos, similarity 0.79)
+  C5   confirmed   at (-0.34, -0.66) m   31 photos /  33 in view  seen up close and vinyl-like in several photos from different viewpoints (31 photos, similarity 0.59)
+  C6   unconfirmed at (-2.92, -1.10) m    3 photos /  24 in view  weak evidence (3 frames, 2 viewpoints, hit ratio 0.12); not revisited
+  C7   rejected    at (-2.53,  1.17) m   14 photos /  34 in view  not a mark: unlike the vinyl (similarity 0.31; size 3, hue 4)
+  C8   rejected    at (-5.24, -2.61) m    3 photos /   3 in view  not a mark: unlike the vinyl (similarity 0.32; size 35, hue 2)
+  C9   rejected    at (-4.37, -1.08) m    2 photos /  16 in view  too few sightings (2 frames, 2 viewpoints, hit ratio 0.12)
+  C10  rejected    at (-3.10,  1.15) m   40 photos /  41 in view  not a mark: unlike the vinyl (similarity 0.09; size 6, hue 5)
+  C11  rejected    at ( 0.61,  0.84) m    4 photos /  24 in view  not a mark: unlike the vinyl (similarity 0.14; size 2, hue 9)
+  C12  rejected    at (-2.50, -0.53) m    4 photos /  11 in view  not a mark: unlike the vinyl (similarity 0.08; size 3, hue 2)
+  C13  rejected    at (-0.93,  0.98) m    3 photos /   9 in view  not a mark: unlike the vinyl (similarity 0.08; size 1, hue 10)
+  C14  rejected    at (-3.75, -1.38) m    5 photos /   6 in view  not a mark: unlike the vinyl (similarity 0.04; size 11, hue 11)
+  C15  rejected    at (-4.68,  0.44) m    1 photos /   1 in view  not a mark: unlike the vinyl (similarity 0.08; size 1, hue 11)
+  C16  rejected    at ( 0.19, -0.66) m    2 photos /  25 in view  not a mark: unlike the vinyl (similarity 0.01; size 0, hue 8)
+  C17  rejected    at (-6.08, -0.36) m    2 photos /   2 in view  not a mark: unlike the vinyl (similarity 0.00; size 59, hue 10)
+  C18  rejected    at (-4.53, -2.17) m    2 photos /   2 in view  not a mark: unlike the vinyl (similarity 0.00; size 12, hue 11)
+  C19  rejected    at (-3.84,  1.11) m   17 photos /  21 in view  not a mark: unlike the vinyl (similarity 0.00; size 60, hue -4)
+  C20  rejected    at ( 1.32,  0.20) m   10 photos /  17 in view  not a mark: unlike the vinyl (similarity 0.00; size 7, hue -1)
+  C21  rejected    at (-1.62,  1.46) m   15 photos /  26 in view  not a mark: unlike the vinyl (similarity 0.00; size 2, hue 3)
+  C22  rejected    at ( 0.64, -0.68) m   11 photos /  24 in view  not a mark: unlike the vinyl (similarity 0.00; size 1, hue 6)
+  C23  rejected    at ( 1.21, -0.87) m    5 photos /  15 in view  not a mark: unlike the vinyl (similarity 0.00; size 4, hue 8)
+  C24  rejected    at (-4.56, -0.51) m    3 photos /  19 in view  not a mark: unlike the vinyl (similarity 0.00; size 19, hue 11)
+  C25  rejected    at (-2.13,  1.61) m    2 photos /  25 in view  not a mark: unlike the vinyl (similarity 0.00; size 3, hue 4)
+Likely attack spot: (-0.51, -0.87) m, confidence 100%. Standing at the heaviest raised spatter (24 units on 2 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it.
+Most likely final location (collapsed near the attack): (-0.51, -0.87) m, confidence 50%. No floor staining near the attack spot: the victim most likely went down where attacked.
+Alternative final location (moved along the trail): (-3.28, -0.66) m, confidence 40%. End of a 2-group floor trail 2.8 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead).
+Trail of 2 floor stain groups leading 2.8 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way).
+wrote /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_175532
+  map:    /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_175532/map.png
+  report: /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_175532/report.html
+🕒 Signaling State          : ⚫ closed        (17:57:25)
+🕒 ICE Connection State     : ⚫ closed        (17:57:25)
+🕒 Peer Connection State    : ⚫ closed        (17:57:25)
+🕒 WebRTC connection        : 🔴 disconnected  (17:57:25)

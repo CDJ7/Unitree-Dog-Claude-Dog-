@@ -1,0 +1,169 @@
+{
+ "shots": [
+  {
+   "id": "C0",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.93,
+   "xyz": [
+    -1.85,
+    -0.107,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    -0.4,
+    -0.3
+   ],
+   "distance_m": 1.47,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.27,
+   "detected_xyz": [
+    -1.808,
+    0.155,
+    0.001
+   ],
+   "photo": "photo_tour/C0.jpg",
+   "crop": "photo_tour/C0_crop.jpg"
+  },
+  {
+   "id": "C1",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.9047619047619048,
+   "xyz": [
+    -2.314,
+    -0.372,
+    0.325
+   ],
+   "reached": true,
+   "dog_xy": [
+    -1.01,
+    -0.17
+   ],
+   "distance_m": 1.32,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.59,
+   "detected_xyz": [
+    -2.305,
+    0.22,
+    0.367
+   ],
+   "photo": "photo_tour/C1.jpg",
+   "crop": "photo_tour/C1_crop.jpg"
+  },
+  {
+   "id": "C3",
+   "verdict": "unconfirmed",
+   "surface": "wall",
+   "similarity": 1.0,
+   "xyz": [
+    -2.738,
+    0.149,
+    0.453
+   ],
+   "reached": true,
+   "dog_xy": [
+    -1.42,
+    -0.12
+   ],
+   "distance_m": 1.35,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.63,
+   "detected_xyz": [
+    -2.112,
+    0.172,
+    0.365
+   ],
+   "photo": "photo_tour/C3.jpg",
+   "crop": "photo_tour/C3_crop.jpg"
+  },
+  {
+   "id": "C5",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.36,
+   "xyz": [
+    -3.253,
+    0.715,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    -2.37,
+    1.28
+   ],
+   "distance_m": 1.05,
+   "tries": [
+    "facing it",
+    "turned +25 deg",
+    "turned -25 deg"
+   ],
+   "found": false,
+   "photo": "photo_tour/C5.jpg"
+  },
+  {
+   "id": "C2",
+   "verdict": "probable",
+   "surface": "floor",
+   "similarity": 0.5335775335775333,
+   "xyz": [
+    -2.88,
+    1.389,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    -1.82,
+    0.98
+   ],
+   "distance_m": 1.14,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.45,
+   "detected_xyz": [
+    -2.622,
+    1.757,
+    0.001
+   ],
+   "photo": "photo_tour/C2.jpg",
+   "crop": "photo_tour/C2_crop.jpg"
+  },
+  {
+   "id": "C4",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.7498778070056383,
+   "xyz": [
+    -1.721,
+    -0.718,
+    0.213
+   ],
+   "reached": true,
+   "dog_xy": [
+    -1.05,
+    0.56
+   ],
+   "distance_m": 1.44,
+   "tries": [
+    "facing it",
+    "turned +25 deg",
+    "turned -25 deg"
+   ],
+   "found": false,
+   "photo": "photo_tour/C4.jpg"
+  }
+ ],
+ "tour_s": 112.5
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Crime-dog mission on the REAL Go2 over Wi-Fi: map the room, collect points of interest, check them, reconstruct.
 
-    python scripts/real_mission.py --ip 192.168.0.10 --extent 8 8          # a full run (up to 7 min)
+    python scripts/real_mission.py --ip 192.168.0.10                       # the whole room, then photos + review window
     python scripts/real_mission.py --ip 192.168.0.10 --phased              # the old three-phase run (~30 min)
     python scripts/real_mission.py --ip 192.168.0.10 --dry-run             # connect + sense only, never moves
 
@@ -27,6 +27,7 @@ so the dog cannot leave the room through an open door. Run it from your own term
 (the keyboard is captured globally).
 Outputs: outputs/real_mission/<time>/: map.png, report.html (every candidate with its photos and verdict),
 verification.json, pois.json (verified), pois_all.json (raw), reconstruction.json, evidence/<candidate>/,
+photo_tour/ (one photo per piece found, taken after the mission; sheet.jpg), map_grid.npz,
 sightings/, frames/, progress.json (checkpointed every 30 s during the run).
 """
 import argparse
@@ -68,16 +69,82 @@ def start_estop():
     return ev
 
 
+def review_window(nav, det, vcfg, cands, out, home_xy, home_yaw):
+    """The review window with the dog still connected: photos, yes / no labels, "Go to it" walks the dog to a
+    piece (planned like the photo tour), faces it and takes a new photo; "Back to start" walks it home."""
+    from analysis.review_gui import ReviewGUI
+    from navigation.photo_tour import _look, draw, plan_spot
+    import cv2
+    by_id = {c.id: c for c in cands}
+    shots = {"n": 0}
+
+    def goto(cid, info):
+        c = by_id.get(cid)
+        if c is None:
+            raise RuntimeError(f"{cid} is not a candidate of this run")
+        plan = plan_spot(nav, c)
+        if plan is None:
+            raise RuntimeError("no reachable spot with a clear view of it")
+        spot, path_m, _ = plan
+        xyz = np.asarray(c.xyz, float)
+        if not nav.go_to(spot, timeout=30.0 + 10.0 * path_m, tol=0.3, final_tol=0.2, stuck_s=6.0) and \
+                float(np.linalg.norm(nav.sim.state().position[:2] - spot)) > 0.5:
+            raise RuntimeError("could not reach the photo spot")
+        nav.turn_to(xyz[:2], timeout=8.0)
+        f, b, off = _look(nav, det, xyz, vcfg.mark, 1.0)
+        if f is None:
+            return None
+        shots["n"] += 1
+        d = float(np.linalg.norm(nav.sim.state().position[:2] - xyz[:2]))
+        if b is not None:
+            img, _ = draw(f, f"{cid} (asked for)  found, {d:.1f} m away", blob=b)
+        else:
+            uv, z = f.project(xyz)
+            img, _ = draw(f, f"{cid} (asked for)  NOT FOUND in this photo", uv=uv[0] if z[0] > 0 else None,
+                          found=False)
+        p = out / "photo_tour" / f"{cid}_goto{shots['n']}.jpg"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(p), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        log.info("Review: walked to %s; photo %s (%s)", cid, p.name, "found" if b is not None else "not found")
+        return p
+
+    def home():
+        nav.go_to(home_xy, timeout=180.0, tol=1.0, final_tol=0.2, stuck_s=8.0)
+        nav.turn_to(home_xy + np.array([np.cos(home_yaw), np.sin(home_yaw)]), timeout=10.0)
+
+    log.info("Review window open: label each piece; 'Go to it' walks the dog there (Stop dog / SPACE stops)")
+    def halt():
+        nav.vel.stop()                           # cancel the last walking command, however the move ended
+
+    def live_map():
+        st = nav.sim.state()
+        path = np.array([(x, y) for _, x, y, _ in nav.log.path]) if len(nav.log.path) else None
+        return {"free": nav.grid.free(), "occupied": nav.grid.occupied(), "origin": nav.grid.origin,
+                "res": nav.grid.res, "path": path, "dog": (st.position[0], st.position[1], st.yaw)}
+
+    gui = ReviewGUI(out, goto=goto, home=home, halt=halt, map_source=live_map)
+    nav.on_tick.append(gui.tick)
+    try:
+        labels = gui.run()
+    finally:
+        nav.on_tick.remove(gui.tick)
+        nav.tick(0, 0, 0)
+    log.info("Review done: vinyl %s; not vinyl %s (labels.json)", [k for k, v in labels.items() if v.get("vinyl")],
+             [k for k, v in labels.items() if v.get("vinyl") is False])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ip", required=True, help="the dog's IP on the router")
-    ap.add_argument("--extent", nargs=2, type=float, default=(8.0, 8.0), metavar=("W", "H"),
-                    help="map size in metres, centred on the start: make it bigger than the room (frontiers "
+    ap.add_argument("--extent", nargs=2, type=float, default=(30.0, 30.0), metavar=("W", "H"),
+                    help="map size in metres, centred on the start (default 30 x 30: no box, the whole room; "
+                         "frontiers outside are never visited, so a smaller one keeps the dog in)"
+                         " ("
                          "outside are never visited, so it also keeps the dog in)")
     ap.add_argument("--policy", default=None,
                     help="decision policy: a distilled policy (.pt, default weights/mission_policy.pt if present) or "
                          "'heuristic' (navigation/mission_policy.py)")
-    ap.add_argument("--mission", type=float, default=420.0, help="max seconds for the whole mission (single loop)")
+    ap.add_argument("--mission", type=float, default=900.0, help="max seconds for the whole mission (single loop)")
     ap.add_argument("--min-camera", nargs=2, type=float, default=None, metavar=("FLOOR", "SURFACES"),
                     help="stop only once the camera has seen this fraction of floor and walls (default: real_go2.yaml "
                          "mission section; 0 0 = let the policy stop whenever it likes)")
@@ -92,6 +159,25 @@ def main():
     ap.add_argument("--driver", default="pursuit",
                     help="pursuit (default on the dog until the learned driver has been tried there) or "
                          "td7:weights/td7_driver.pt")
+    ap.add_argument("--explore-all", action="store_true", default=True,
+                    help="(default) do not stop while a reachable frontier is left: map the whole room")
+    ap.add_argument("--may-stop-early", dest="explore_all", action="store_false",
+                    help="let the policy stop while frontiers are left")
+    ap.add_argument("--no-explore-first", dest="explore_first", action="store_false",
+                    help="let the policy mix checks and views into exploration (default: frontiers first, "
+                         "ExploreFirstPolicy)")
+    ap.add_argument("--no-camera-check", dest="camera_check", action="store_false",
+                    help="do not let the camera's view of open floor overrule LiDAR walls in the map "
+                         "(mapping/camera_freespace.py)")
+    ap.add_argument("--no-gui", dest="gui", action="store_false",
+                    help="no review window at the end (photos, yes / no labels, go to a piece)")
+    ap.add_argument("--no-return", dest="return_home", action="store_false",
+                    help="do not walk back to the start spot at the end")
+    ap.add_argument("--wall-sweep", action="store_true",
+                    help="when exploring ends, also walk along the walls (navigation/wall_sweep.py; slower)")
+    ap.add_argument("--photo-tour", type=float, default=300.0,
+                    help="after the mission, go back and photograph every piece found, for up to this many s "
+                         "(photo_tour/ in the output folder); 0 = off")
     ap.add_argument("--dry-run", action="store_true", help="connect, stand-check and sense for 20 s; never move")
     ap.add_argument("--config", default=str(ROOT / "real/real_go2.yaml"))
     a = ap.parse_args()
@@ -102,7 +188,8 @@ def main():
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)         # background jobs inherit SIGINT as ignored: take it back
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation"):
+    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation", "photo_tour",
+              "wall_sweep"):
         logging.getLogger(n).setLevel(logging.INFO)
 
     cfg = yaml.safe_load(open(a.config))
@@ -168,6 +255,19 @@ def main():
         grid = OccupancyGrid(origin=st.position[:2] - np.array([W / 2, H / 2]), size=(W, H))
         windows = WindowMap(grid)
         hook = EvidenceHook(det, pmap, evidence, windows, a.every, out, vcfg=vcfg)
+        from mapping.camera_freespace import CameraFreeSpace
+        cfs = CameraFreeSpace() if a.camera_check else None
+        cfs_last = [None]
+
+        def camera_check(nav_):                  # each new evidence frame also checks the LiDAR map
+            f = getattr(hook, "last_frame", None)
+            if cfs is None or f is None or f is cfs_last[0]:
+                return
+            cfs_last[0] = f
+            try:
+                cfs.update(nav_.grid, f)
+            except Exception as e:               # noqa: BLE001  never end a run over the map check
+                log.warning("camera map check failed on one frame (%s)", e)
 
         def check_estop(_nav):
             if estop.is_set():
@@ -181,9 +281,11 @@ def main():
                                           stop_dist=g["gap_m"] + 0.02, slow_dist=g["gap_m"] + 0.35))
         from navigation.velocity import SpeedLimits
         lim = cfg["limits"]
-        nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook], safety=safety,
+        nav = Navigator(sess, grid=grid, on_tick=[check_estop, hook, camera_check], safety=safety,
                         tight_radius=g["body_half_width_m"] + g["gap_m"] + 0.01, holonomic=True,
                         limits=SpeedLimits(vx=lim["vx"], vy=lim["vy"], wz=lim["wz"]))
+        st0 = sess.state()
+        home_xy, home_yaw = np.array(st0.position[:2], float), float(st0.yaw)   # walked back to at the end
         cov = cfg.get("coverage", {})
         if cov:                                  # the real camera's FOV, and how near the vinyl must be to be seen
             from navigation.coverage import CameraCoverage
@@ -211,6 +313,12 @@ def main():
             spec = a.policy or (str(ROOT / "weights/mission_policy.pt")
                                 if (ROOT / "weights/mission_policy.pt").exists() else "heuristic")
             policy = load_policy(spec)
+            if a.explore_first:
+                from navigation.mission_policy import ExploreFirstPolicy
+                policy = ExploreFirstPolicy(policy)
+                log.info("Explore first: frontiers until the whole room is mapped, then the policy's views / checks")
+            if cfs is not None:
+                log.info("Camera check on: open floor seen by the camera overrules LiDAR walls in the map")
             phase = "mission"
             log.info("Mission (one decision loop, policy %s, up to %.0f s; SPACE = stop)", Path(spec).name, a.mission)
             from navigation.mission_policy import OptionConfig
@@ -218,9 +326,32 @@ def main():
                                   cfg.get("mission", {}).get("min_camera_surfaces", 0.0))
             log.info("Stop rule: camera must have seen %.0f%% of the floor and %.0f%% of the walls", 100 * mc[0],
                      100 * mc[1])
-            decisions = run_mission(nav, tracker, policy, max_time=a.mission,
-                                    cfg=OptionConfig(min_camera_floor=mc[0], min_camera_surfaces=mc[1]))
+            if a.explore_all:
+                log.info("Explore-all: no stopping while a reachable frontier is left")
+            from navigation.wall_sweep import explore_with_walls
+            if a.wall_sweep:
+                log.info("Wall sweep on: when exploring ends, walk along the walls (gaps, wall pieces)")
+            decisions = explore_with_walls(nav, tracker, policy,
+                                           OptionConfig(min_camera_floor=mc[0], min_camera_surfaces=mc[1],
+                                                        stop_with_frontiers=not a.explore_all),
+                                           a.mission, sweep=a.wall_sweep)
             cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
+            if a.photo_tour > 0:
+                from navigation.photo_tour import photo_tour
+                phase = "photo tour"
+                log.info("Photo tour: one photo of every piece found (up to %.0f s; SPACE = stop)", a.photo_tour)
+                photo_tour(nav, cands, out, det, mark=vcfg.mark, max_time=a.photo_tour)
+        if a.gui and cands is not None:
+            phase = "review"
+            review_window(nav, det, vcfg, cands, out, home_xy, home_yaw)
+        if a.return_home:
+            phase = "return"
+            log.info("Walking back to the start spot (%.2f, %.2f) (SPACE = stop)", *home_xy)
+            # tol 1.0: the nearest reachable point if the start itself is no longer (someone stood beside the dog)
+            back = nav.go_to(home_xy, timeout=180.0, tol=1.0, final_tol=0.2, stuck_s=8.0)
+            nav.turn_to(home_xy + np.array([np.cos(home_yaw), np.sin(home_yaw)]), timeout=10.0)
+            left = float(np.linalg.norm(sess.state().position[:2] - home_xy))
+            (log.info if back else log.warning)("Back at the start: %.2f m from it", left)
         phase = "done"
     except Abort:
         log.warning("EMERGENCY STOP during %s: mission aborted by SPACE/ESC", phase)
