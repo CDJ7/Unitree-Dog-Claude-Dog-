@@ -283,3 +283,50 @@ Open: the office's meeting room (behind its table) and store room (too cluttered
 are skipped; the policy stops with frontiers left; mission times grew to 4.5-10 min (the warehouse hit the 10 min
 limit); one run per building, and results vary between runs. The training environment (`navigation/rl/`) still
 uses the old check-spot blacklist; the distilled policy was not retrained.
+
+## First real-dog runs with the single decision loop (2026-12-05)
+
+These were two runs on the real Go2 over Wi-Fi, in a lab room of about 12 x 10 m. The user placed 12 red vinyl pieces:
+7 on walls (cabinet sides) and 5 on the floor. More pieces were behind the main wall. Both runs used
+`scripts/real_mission.py` with the defaults: the distilled policy and the 10 cm guard. Someone stood by the dog.
+Files, photo sheets and the user's labels are in
+[`docs/media/real_runs/20261205/`](media/real_runs/20261205/labels.md).
+
+Before the first run, a 20 s dry run (`--dry-run`) checked the sensors. The Wi-Fi link came up first time, the LiDAR
+gave 19,044 points, and the camera found a floor piece in all 40 frames. A planar scan, from a scratch script that
+sent no motion commands, showed obstacles 0.75-2.4 m away on both sides and open floor ahead.
+
+| Run | Area | Mission | Confirmed | Other real pieces seen | False confirmed | Rejected |
+|---|---|---|---|---|---|---|
+| 1 (`20261205_173043`) | 8 x 8 m box | 125 s, stopped by itself | 2: 1 real (floor) + 1 false | 2 probable (floor, wall) + 1 rejected (two floor pieces side by side) | **1** (a red-orange part on a floor rail) | 24 |
+| 2 (`20261205_175532`) | 12 x 10 m box | 104 s, stopped by itself | **6, all real** (3 floor, 3 wall) | 1 unconfirmed (wall) | **0** | 19 |
+
+There were no guard stops in either run. The dog's own obstacle avoidance was switched off for the mission and
+switched back on afterwards.
+
+![Run 2: one frame per piece](media/real_runs/20261205/run2_frames_C0-C6.jpg)
+
+*Run 2: one camera frame per candidate, with the photo of that candidate boxed in yellow. C0, C2, C4 and C6 are on
+the long cabinet's side, 22-42 cm up. C1, C3 and C5 are on the floor.*
+
+**What the runs showed:**
+* **Two floor pieces side by side were rejected** (run 1, C14). The detector joins red pixels less than 12 px apart
+  into one region. Two pieces then fill their joint outline badly (0.25-0.49), so the pair scored similarity 0.
+  Floor regions made of separate parts are now split
+  (`POIDetectorConfig.split_fill_ratio`). In 8 of the 9 saved frames, the pair now splits into two vinyl-shaped
+  pieces with fill 0.64-0.88. Walls are not split: there, splitting made the lab's red clutter look like vinyl
+  (orange terminal blocks, a toolbox, patterned clothes). The sim buildings gave the same results as before.
+* **Run 1's false confirmation** was a small red-orange part on a rail lying on the floor, at similarity 0.62. In
+  run 2 the same part was correctly rejected (C7, similarity 0.31).
+* **Mixed tracks.** Tracks are grouped by floor position only. A wall piece low on a cabinet and a floor piece at
+  its foot can share a track, along with the orange terminal blocks seen through a nearby cabinet window. In run 2,
+  C0 has 3 terminal-block photos (s137, s140, s142) among 50, and C5 mixes a floor piece with the wall pieces above
+  it. The pieces were still found, but such a pair can be counted once, at a position between the two.
+  Next step: compare heights when grouping.
+* **Room not fully mapped.** Run 2 covered only the aisle between the cabinet rows, about 7 x 3.5 m. It stopped with
+  no reachable frontier left. The dog needs gaps of about 0.6 m: a 0.36 m body plus the 10 cm guard on each side.
+  The box was not the limit: the map ends well inside it. The pieces behind the main wall were never seen.
+  Missions now save `map_grid.npz` (the occupancy grid and the path), so the next run shows where the map closed.
+* **The box follows the odometry axes**, not the dog's heading at the start. In run 2 the dog faced 78 deg off
+  them, so the box's 10 m side ran along the room's 12 m length.
+* The crime-path reconstruction on the report treats the vinyl as spatter. It has no meaning in these runs.

@@ -114,6 +114,10 @@ def finish(nav, det, pmap, evidence, windows, cands, out_dir, title, extra=None,
     rr, cc = np.nonzero(nav.grid.occupied() & ~win)            # walls for "slumped against the wall": not glass
     rec = reconstruct(vmap, walls_xy=nav.grid.to_xy(rr, cc))
     pmap.save(out / "pois_all.json")                           # every raw POI, unverified
+    g = nav.grid                                               # the occupancy grid, to see later why it stopped
+    np.savez_compressed(out / "map_grid.npz", logodds=g.logodds, seen=g.seen, origin=g.origin, res=g.res,
+                        free=g.free(), occupied=g.occupied(),
+                        path=np.array([(x, y) for _, x, y, _ in nav.log.path], float).reshape(-1, 2))
     vmap.save(out / "pois.json")                               # verified stains + repeatedly seen objects
     res = {"reconstruction": rec.to_dict(),
            "verification": {v: sum(c.verdict == v for c in cands)
