@@ -226,13 +226,18 @@ class PurePursuit:
         return float(vx), wz, False
 
 
-    def command_omni(self, state, path, vy_max=NAV_LIMITS.vy, v_back=NAV_LIMITS.vx / 2):
+    def command_omni(self, state, path, vy_max=NAV_LIMITS.vy, v_back=NAV_LIMITS.vx / 2, can_turn=True):
         """(vx, vy, wz, done) for a robot that can walk sideways and backwards (the Go2).
 
         Like command(), but when the path is far off the heading the robot does not only turn on the spot: it
         walks towards the path's lookahead point in whatever body direction that is (backwards, sideways) while
         turning to face it. If the turn is refused (a gap narrower than the turning circle), the walking still
-        goes through, so the robot backs / sidesteps out until it has room to turn."""
+        goes through, so the robot backs / sidesteps out until it has room to turn.
+
+        can_turn=False (no room to turn here: the caller checks the map): never turn; reverse straight back if the
+        target is behind, otherwise walk towards it in the body frame. A Go2
+        turning in a corridor narrower than its turning circle ends up diagonal with nose and tail at the guard gap
+        (sim 2026-12-05: wedged at -46 deg in a 0.95 m corridor, every move refused)."""
         vx, wz, done = self.command(state, path)
         if done or vx != 0.0:
             return vx, 0.0, wz, done
@@ -246,8 +251,12 @@ class PurePursuit:
         dx, dy = target - pos
         err = float((np.arctan2(dy, dx) - state.yaw + np.pi) % (2 * np.pi) - np.pi)
         bx, by = np.cos(err), np.sin(err)                 # direction to the target in the body frame
+        if not can_turn and bx < 0:
+            # too tight to turn and the way on is behind: reverse straight along the body axis (the way it came
+            # in). A diagonal step's sideways part hits the walls beside it (real dog 2026-12-05: stuck 60 s).
+            return -float(v_back), 0.0, 0.0, False
         k = min(vy_max / max(abs(by), 1e-6), v_back / max(-bx, 1e-6) if bx < 0 else self.v_max)
-        return float(k * bx), float(k * by), wz, False
+        return float(k * bx), float(k * by), (wz if can_turn else 0.0), False
 
 
 def turn_towards(state, target_xy, w_max=NAV_LIMITS.wz, tol=0.06):

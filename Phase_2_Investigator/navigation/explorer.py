@@ -53,6 +53,11 @@ class Navigator:
         self.vel = SimVelocity(sim, self.limits)
         self.safety = safety or SafetyLayer()
         self.tight_radius = tight_radius
+        # room needed to turn on the spot without ending diagonal and wedged in a corridor: the body's half
+        # diagonal plus the guard gap (the tight radius is half width + gap + 1 cm)
+        sc = self.safety.cfg
+        self.turn_room = float(np.hypot(sc.half_length, sc.half_width) + max(tight_radius - sc.half_width - 0.01, 0.05))
+        self._turn_anyway = []                   # spots where reversing without turning got stuck
         self.follower = PurePursuit(v_max=self.limits.vx, w_max=self.limits.wz)
         self.holonomic = holonomic               # walk sideways / backwards along the path (the real Go2)
         self.driver = None                       # optional learned local driver (navigation/rl/driver.py)
@@ -131,6 +136,27 @@ class Navigator:
         cost = self.grid.costmap(robot_radius=radius or self.robot_radius)
         return CostField(self.grid, cost, self.sim.state().position[:2])
 
+    def room_to_turn(self, xy):
+        """May the dog turn on the spot here? Not in a corridor narrower than its turning circle (it would end
+        diagonal, nose and tail at the guard gap: sim 2026-12-05), but yes beside a single obstacle (real dog
+        2026-12-05: refusing to turn 0.33 m from one obstacle kept it stuck), and yes where walking straight back
+        has already failed."""
+        xy = np.asarray(xy, float)[:2]
+        d = self._clear_at(xy)
+        if d >= self.turn_room or any(np.linalg.norm(xy - q) < 0.5 for q in self._turn_anyway):
+            return True
+        pts = self.grid.occupied_points_near(xy, 2 * self.turn_room)
+        if pts is None or len(pts) == 0:
+            return True
+        v = np.asarray(pts, float)[:, :2] - xy
+        r = np.linalg.norm(v, axis=1)
+        n = v[int(np.argmin(r))] / max(float(r.min()), 1e-6)     # towards the nearest obstacle
+        along = v @ n
+        across = np.abs(v @ np.array([-n[1], n[0]]))
+        opp = -along[(along < 0) & (across < 0.35)]               # the other side, within a body length
+        width = float(r.min()) + (float(opp.min()) if len(opp) else np.inf)
+        return width >= 2 * self.turn_room
+
     def _clear_at(self, xy):
         r, c = self.grid.to_cell(xy)
         if self._dist is None or not self.grid.inside(r, c):
@@ -195,6 +221,8 @@ class Navigator:
                          f"rear {sl['rear']:.2f} nearest {sl['nearest']:.2f}, turn blocked "
                          f"{self.safety.turn_blocked}): backing off")
                 p0 = st.position[:2].copy()
+                if self.holonomic and not self.room_to_turn(p0):
+                    self._turn_anyway.append(p0)    # walking without turning failed here: turn next time
                 self.back_off()
                 if np.linalg.norm(self.sim.state().position[:2] - p0) < 0.05:
                     self.escape(path)               # could not back out (rear blocked): safe sideways/forward steps
@@ -211,8 +239,9 @@ class Navigator:
                 n_coll = len(self.log.collisions)
                 vx, vy, wz, done = self.driver.command(st, path, self.scan, bumped)
             elif self.holonomic:
+                room = self.room_to_turn(st.position[:2])
                 vx, vy, wz, done = self.follower.command_omni(st, path, vy_max=self.limits.vy,
-                                                              v_back=self.limits.vx / 2)
+                                                              v_back=self.limits.vx / 2, can_turn=room)
                 if self._clear_at(st.position[:2]) < 0.40:
                     vx, vy = vx * 0.5, vy * 0.5
             else:

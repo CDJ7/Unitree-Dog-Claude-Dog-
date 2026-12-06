@@ -1,26 +1,30 @@
-"""Photo tour: after the mission, go back to every piece found and take one clear photo of each.
+"""Photo tour: after the mission, go back to the most vinyl-like pieces and take one good photo of each.
 
-    shots = photo_tour(nav, cands, out_dir)          # writes out_dir/photo_tour/: <id>.jpg, <id>_crop.jpg,
-                                                     # sheet.jpg and photo_tour.json
+    shots = photo_tour(nav, cands, out_dir, det, mark)   # out_dir/photo_tour/: <id>.jpg, <id>_crop.jpg, sheet.jpg,
+                                                          # photo_tour.json
 
-For each candidate with a kept verdict (confirmed / probable / unconfirmed by default), nearest first:
-- pick a standing spot 1.2-1.5 m from the piece (up to 2 m if there is no room closer), reachable, with room to
-  turn and a clear line of sight on the map (navigation.mission_policy.check_spot, the same as a check);
-- drive there, through the navigator: the 10 cm guard and SPACE / ESC stay active;
-- turn to face the piece and hold still for hold_s, so the frame is not blurred. If a floor piece is below the
-  frame (the camera sees the floor only from ~0.7 m out), walk (planned) to 0.5 m further away and take it again
-  (up to 3 times); if it is beside the frame, turn to it again;
-- take the camera frame. The piece's map position is projected into it and marked, and a crop around it is saved.
-  The mark shows where the dog *thinks* the piece is. A mark beside the piece shows the position error.
+Which pieces: confirmed and probable ones, and unconfirmed ones whose photos look like the vinyl (similarity >=
+min_sim). Nearest first.
 
-A piece with no reachable spot, or whose spot the dog could not reach (two tries), is listed as skipped with the
-reason; its photos from the mission are still in evidence/<id>/. A photo whose camera depth at the mark is much
-nearer than the piece is flagged hidden (a wall or furniture in front of it).
+Where to stand, planned from the map and the mission's own photos (real dog 2026-12-05: spots chosen from the map
+alone looked at a wall piece from behind its cabinet, and at cabinet feet instead of the floor pieces):
+- the directions it was actually seen from: the bearing from the piece to the camera of each of its best photos
+  (most vinyl-like, closest first). A piece seen from there is in sight from there, and a wall piece faces that way;
+- then the wall's normal (wall pieces), then a ring of 16 directions;
+- along each direction, 1.3 / 1.1 / 1.5 / 1.7 m out: the first spot that is reachable, has room to turn and has a
+  clear line of sight on the map.
+
+At the spot: face the piece, hold still, take the frame and run the vinyl detector on it. The detection nearest
+the expected position (within match_m, and vinyl-like) is the piece: its box is ringed and cropped. If none is
+found, turn 25 deg left and right and look again; a floor piece below the frame is approached from 0.5 m further
+back. If it is still not found, the photo is saved labelled NOT FOUND, with the expected position marked (dashed),
+so a wrong photo is never presented as the piece. The navigator drives (the 10 cm guard and SPACE stay active).
 """
 from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 
 import numpy as np
@@ -40,123 +44,202 @@ def tour_order(start_xy, cands):
     return out
 
 
-def mark_frame(rgb, uv, ok, label, crop_px=160):
-    """BGR copy of the frame with the piece's projected position ringed, and a crop around it (or None)."""
-    import cv2
-    img = np.ascontiguousarray(rgb[..., ::-1]).copy()
-    H, W = img.shape[:2]
-    crop = None
-    if ok:
-        u, v = int(round(uv[0])), int(round(uv[1]))
-        cv2.circle(img, (u, v), 34, (0, 255, 255), 3)
-        x0, y0 = max(u - crop_px, 0), max(v - crop_px, 0)
-        crop = img[y0:min(v + crop_px, H), x0:min(u + crop_px, W)].copy()
-    cv2.rectangle(img, (0, 0), (W, 34), (0, 0, 0), -1)
-    cv2.putText(img, label, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
-    return img, crop
+def view_directions(c, n_best=8, ring=16):
+    """Unit xy directions from the piece to stand along, best first."""
+    p = np.asarray(c.xyz, float)[:2]
+    out = []
+    good = [s for s in getattr(c, "sightings", []) if getattr(s, "cam_xy", None) is not None]
+    good.sort(key=lambda s: (-(s.sim if s.sim is not None else 0.0), float(np.linalg.norm(s.cam_xy - p))))
+    for s in good[:n_best]:
+        v = np.asarray(s.cam_xy, float)[:2] - p
+        if np.linalg.norm(v) > 0.2:
+            out.append(v / np.linalg.norm(v))
+    n = getattr(c, "normal", None)
+    if c.surface == "wall" and n is not None and np.linalg.norm(np.asarray(n)[:2]) > 0.3:
+        out.append(np.asarray(n, float)[:2] / np.linalg.norm(np.asarray(n, float)[:2]))
+    base = math.atan2(out[0][1], out[0][0]) if out else 0.0
+    for k in range(ring):                                # the rest, nearest to the best direction first
+        a = base + (k + 1) // 2 * (2 * math.pi / ring) * (1 if k % 2 else -1)
+        out.append(np.array([math.cos(a), math.sin(a)]))
+    uniq = []
+    for v in out:                                        # drop near-duplicates (within ~10 deg)
+        if all(float(np.dot(v, u)) < 0.985 for u in uniq):
+            uniq.append(v)
+    return uniq
 
 
-def _take(nav, xyz, hold_s):
-    """Hold still, then (frame, uv, z) of the piece in it; frame None if the video gave nothing."""
-    t_hold = nav.sim.time
-    while nav.sim.time - t_hold < hold_s:             # still, for a sharp frame (ticks keep the guard running)
+def plan_spot(nav, c, dists=(1.3, 1.1, 1.5, 1.7, 0.9), skip_end=0.5):
+    """(xy, path m, direction) of the photo spot, or None. The spot must be reachable, leave room to turn
+    (nav.room_to_turn) and see the piece on the map; the last skip_end m before the piece are not checked: on the
+    real dog a piece's map position is ~0.3-0.5 m off and can sit inside its cabinet's thick LiDAR wall."""
+    from navigation.mission_policy import line_of_sight
+    g = nav.grid
+    nav._dist = g.obstacle_distance()
+    fld = nav.field(nav.tight_radius)
+    p = np.asarray(c.xyz, float)[:2]
+    for v in view_directions(c):
+        for d in dists:
+            q = p + d * v
+            r, cc = g.to_cell(q)
+            if not g.inside(r, cc) or not np.isfinite(fld.cum[r, cc]) or not nav.room_to_turn(q):
+                continue
+            if not bool(line_of_sight(g, q, p, skip_end=skip_end)[0]):
+                continue
+            return q, float(fld.cum[r, cc] * g.res), v
+    return None
+
+
+def find_piece(det, frame, xyz, mark, match_m=0.7, min_sim=0.35):
+    """The detection in this frame that is the piece: (blob, offset m) or (None, None)."""
+    from analysis.verify import similarity
+    stains, _ = det.detect_frame(frame)
+    best = (None, None)
+    for b in stains:
+        if b.xyz is None:
+            continue
+        off = float(np.linalg.norm(np.asarray(b.xyz, float) - np.asarray(xyz, float)))
+        if off > match_m or (mark and similarity(b, mark) < min_sim):
+            continue
+        if best[1] is None or off < best[1]:
+            best = (b, off)
+    return best
+
+
+def _frame(nav, hold_s):
+    t_h = nav.sim.time
+    while nav.sim.time - t_h < hold_s:                   # still, for a sharp frame (ticks keep the guard running)
         nav.tick(0.0, 0.0, 0.0)
     for _ in range(10):
         try:
-            frame = nav.sim.camera()
-            uv, z = frame.project(xyz)
-            return frame, uv[0], float(z[0])
-        except RuntimeError:                           # the Wi-Fi video drops frames
+            return nav.sim.camera()
+        except RuntimeError:                              # the Wi-Fi video drops frames
             nav.tick(0.0, 0.0, 0.0)
-    return None, None, None
+    return None
 
 
-def photo_tour(nav, cands, out_dir, verdicts=("confirmed", "probable", "unconfirmed"), dist=(1.2, 1.5),
-               far=2.0, hold_s=1.0, max_time=420.0, back_steps=3):
+def _look(nav, det, xyz, mark, hold_s):
+    """Take a frame and look for the piece: (frame, blob, offset)."""
+    f = _frame(nav, hold_s)
+    if f is None:
+        return None, None, None
+    b, off = find_piece(det, f, xyz, mark)
+    return f, b, off
+
+
+def _rotated(at, target, deg):
+    v = np.asarray(target, float)[:2] - at
+    a = math.atan2(v[1], v[0]) + math.radians(deg)
+    return at + np.linalg.norm(v) * np.array([math.cos(a), math.sin(a)])
+
+
+def draw(frame, label, blob=None, uv=None, found=True):
+    """BGR image: the detection ringed (found) or the expected position dashed (not found); and a crop."""
     import cv2
+    img = np.ascontiguousarray(frame.rgb[..., ::-1]).copy()
+    H, W = img.shape[:2]
+    crop = None
+    col = (0, 255, 255) if found else (0, 0, 255)
+    if blob is not None:
+        x, y, w, h = blob.bbox
+        cx, cy, r = x + w // 2, y + h // 2, max(w, h) // 2 + 18
+        cv2.circle(img, (cx, cy), r, col, 3)
+        k = max(120, 3 * r)
+        crop = img[max(cy - k, 0):min(cy + k, H), max(cx - k, 0):min(cx + k, W)].copy()
+    elif uv is not None and 0 <= uv[0] < W and 0 <= uv[1] < H:
+        u, v = int(uv[0]), int(uv[1])
+        for a in range(0, 360, 30):                       # dashed ring: where it was expected
+            cv2.ellipse(img, (u, v), (36, 36), 0, a, a + 15, col, 3)
+    cv2.rectangle(img, (0, 0), (W, 36), (0, 0, 0), -1)
+    cv2.putText(img, label, (8, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.75, col, 2, cv2.LINE_AA)
+    return img, crop
 
-    from navigation.mission_policy import OptionConfig, check_spot
+
+def photo_tour(nav, cands, out_dir, det, mark=None, verdicts=("confirmed", "probable"), min_sim=0.5,
+               hold_s=1.0, max_time=420.0, turn_deg=25.0):
+    import cv2
     out = Path(out_dir) / "photo_tour"
     out.mkdir(parents=True, exist_ok=True)
-    todo = [c for c in cands if c.verdict in verdicts]
-    ocfg = OptionConfig(check_dist=tuple(dist), check_far=far)
+    todo = [c for c in cands if c.verdict in verdicts or
+            (c.verdict == "unconfirmed" and (c.similarity or 0.0) >= min_sim)]
     t0 = nav.sim.time
     shots = []
     for c in tour_order(nav.sim.state().position[:2], todo):
-        rec = {"id": c.id, "verdict": c.verdict, "surface": c.surface,
-               "xyz": np.round(np.asarray(c.xyz, float), 3).tolist()}
+        xyz = np.asarray(c.xyz, float)
+        rec = {"id": c.id, "verdict": c.verdict, "surface": c.surface, "similarity": c.similarity,
+               "xyz": np.round(xyz, 3).tolist()}
         shots.append(rec)
         if nav.sim.time - t0 > max_time:
             rec["skipped"] = f"tour time limit ({max_time:.0f} s)"
             continue
-        nav._dist = nav.grid.obstacle_distance()
-        fld = nav.field(nav.tight_radius)
-        got = check_spot(nav.grid, fld, nav._dist, np.asarray(c.xyz, float)[:2], ocfg)
-        if got is None:
-            rec["skipped"] = "no reachable spot with a clear view and room to turn"
+        plan = plan_spot(nav, c)
+        if plan is None:
+            rec["skipped"] = "no reachable spot with a clear view of it"
             log.info("photo tour: %s skipped (%s)", c.id, rec["skipped"])
             continue
-        spot = np.asarray(got[0], float)
+        spot, path_m, _ = plan
         log.info("photo tour: %s (%s, %s) from (%.2f, %.2f)", c.id, c.verdict, c.surface, *spot)
-        ok = nav.go_to(spot, timeout=20.0 + 8.0 * got[1], tol=0.3, final_tol=0.2, stuck_s=5.0)
-        if not ok:                                     # one more try, with more time (sim office: timed out once)
+        ok = nav.go_to(spot, timeout=20.0 + 8.0 * path_m, tol=0.3, final_tol=0.2, stuck_s=5.0)
+        if not ok:
             left = float(np.linalg.norm(nav.sim.state().position[:2] - spot))
             ok = nav.go_to(spot, timeout=30.0 + 12.0 * left, tol=0.3, final_tol=0.2, stuck_s=8.0)
-        far_off = float(np.linalg.norm(nav.sim.state().position[:2] - spot))
-        if not ok and far_off > 0.5:
-            rec.update(reached=False, skipped=f"could not reach the photo spot ({far_off:.1f} m short)")
+        if not ok and float(np.linalg.norm(nav.sim.state().position[:2] - spot)) > 0.5:
+            rec.update(reached=False, skipped="could not reach the photo spot")
             log.info("photo tour: %s skipped (%s)", c.id, rec["skipped"])
             continue
-        nav.turn_to(np.asarray(c.xyz, float)[:2], timeout=8.0)
-        xyz = np.asarray(c.xyz, float)
-        frame, uv, z = _take(nav, xyz, hold_s)
-        for _ in range(back_steps):                    # floor nearer than ~0.7 m from the lens is out of view:
-            if frame is None or not (z > 0 and uv[1] >= frame.rgb.shape[0]):   # below the frame -> move away
+        nav.turn_to(xyz[:2], timeout=8.0)
+        f, b, off = _look(nav, det, xyz, mark, hold_s)
+        tries = ["facing it"]
+        if b is None and f is not None:                   # below the frame: step further away (planned)
+            uv, z = f.project(xyz)
+            if z[0] > 0 and uv[0, 1] >= f.rgb.shape[0]:
+                at = nav.sim.state().position[:2]
+                away = at + 0.5 * (at - xyz[:2]) / max(float(np.linalg.norm(at - xyz[:2])), 1e-6)
+                nav.go_to(away, timeout=15.0, tol=0.3, final_tol=0.15, stuck_s=4.0)
+                nav.turn_to(xyz[:2], timeout=8.0)
+                f, b, off = _look(nav, det, xyz, mark, hold_s)
+                tries.append("0.5 m further back")
+        for deg in (turn_deg, -turn_deg):                 # not seen: look a little to each side
+            if b is not None:
                 break
             at = nav.sim.state().position[:2]
-            away = at - xyz[:2]
-            away = at + 0.5 * away / max(float(np.linalg.norm(away)), 1e-6)
-            nav.go_to(away, timeout=15.0, tol=0.3, final_tol=0.15, stuck_s=4.0)   # planned: walls behind are fine
-            nav.turn_to(xyz[:2], timeout=8.0)
-            frame, uv, z = _take(nav, xyz, hold_s)
-        if frame is not None and not (z > 0 and 0 <= uv[0] < frame.rgb.shape[1]):   # not facing it: turn again
-            log.info("photo tour: %s not in view after the turn; turning again", c.id)
-            nav.turn_to(xyz[:2], timeout=12.0)
-            frame, uv, z = _take(nav, xyz, hold_s)
+            nav.turn_to(_rotated(at, xyz[:2], deg), timeout=6.0)
+            f2, b2, off2 = _look(nav, det, xyz, mark, hold_s)
+            tries.append(f"turned {deg:+.0f} deg")
+            if b2 is not None:
+                f, b, off = f2, b2, off2
         st = nav.sim.state()
-        rec.update(reached=bool(ok), dog_xy=np.round(st.position[:2], 2).tolist(),
-                   distance_m=round(float(np.linalg.norm(st.position[:2] - np.asarray(c.xyz, float)[:2])), 2))
-        if frame is None:
+        rec.update(reached=True, dog_xy=np.round(st.position[:2], 2).tolist(),
+                   distance_m=round(float(np.linalg.norm(st.position[:2] - xyz[:2])), 2), tries=tries)
+        if f is None:
             rec["skipped"] = "no camera frame"
             continue
-        H, W = frame.rgb.shape[:2]
-        inside = bool(z > 0 and 0 <= uv[0] < W and 0 <= uv[1] < H)
-        visible = None                                 # camera depth at the mark ~ the piece's distance: not hidden
-        if inside:
-            u, v = int(uv[0]), int(uv[1])
-            d = frame.depth_m[max(v - 3, 0):v + 4, max(u - 3, 0):u + 4]
-            d = d[np.isfinite(d)]
-            if d.size:
-                visible = bool(np.median(d) > z - 0.35)
-        label = (f"{c.id} {c.verdict} {c.surface}  {rec['distance_m']:.1f} m away"
-                 + ("  (HIDDEN behind something nearer)" if visible is False else ""))
-        img, crop = mark_frame(frame.rgb, uv, inside, label)
+        found = b is not None
+        rec["found"] = found
+        if found:
+            rec.update(offset_m=round(off, 2), detected_xyz=np.round(np.asarray(b.xyz, float), 3).tolist())
+            label = f"{c.id} {c.verdict} {c.surface}  found, {rec['distance_m']:.1f} m away"
+            img, crop = draw(f, label, blob=b)
+        else:
+            uv, z = f.project(xyz)
+            label = f"{c.id} {c.verdict} {c.surface}  NOT FOUND in this photo (dashed: where expected)"
+            img, crop = draw(f, label, uv=uv[0] if z[0] > 0 else None, found=False)
         cv2.imwrite(str(out / f"{c.id}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
         rec["photo"] = f"photo_tour/{c.id}.jpg"
-        rec["in_frame"] = inside
-        rec["hidden"] = visible is False                # something nearer stands in front of the mark
         if crop is not None and crop.size:
             cv2.imwrite(str(out / f"{c.id}_crop.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
             rec["crop"] = f"photo_tour/{c.id}_crop.jpg"
-    json.dump({"shots": shots, "tour_s": round(nav.sim.time - t0, 1)}, open(out / "photo_tour.json", "w"), indent=1)
+        log.info("photo tour: %s %s", c.id, f"found ({off:.2f} m from where expected)" if found else "NOT found")
+    json.dump({"shots": shots, "tour_s": round(nav.sim.time - t0, 1)}, open(out / "photo_tour.json", "w"),
+              indent=1, default=float)
     contact_sheet(out, shots)
     return shots
 
 
 def contact_sheet(out, shots, w=640, h=360, cols=2):
-    """sheet.jpg: every tour photo, `cols` per row."""
+    """sheet.jpg: every tour photo, `cols` per row (found ones first)."""
     import cv2
-    tiles = [cv2.resize(cv2.imread(str(Path(out).parent / s["photo"])), (w, h)) for s in shots if s.get("photo")]
+    order = sorted([s for s in shots if s.get("photo")], key=lambda s: not s.get("found"))
+    tiles = [cv2.resize(cv2.imread(str(Path(out).parent / s["photo"])), (w, h)) for s in order]
     if not tiles:
         return None
     while len(tiles) % cols:

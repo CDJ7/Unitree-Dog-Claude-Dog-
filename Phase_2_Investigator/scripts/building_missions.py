@@ -162,17 +162,23 @@ def run_one(job):
     from navigation.mission_policy import OptionConfig
     ocfg = OptionConfig(min_camera_floor=a.min_camera[0], min_camera_surfaces=a.min_camera[1],
                         stop_with_frontiers=not a.explore_all)
-    decisions = run_mission(nav, tracker, load_policy(spec), max_time=a.mission, cfg=ocfg,
-                            on_decision=video.on_decision if video else None)
+    if a.wall_sweep or a.photo_tour > 0:
+        import logging
+        logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
+        for name in ("photo_tour", "wall_sweep"):
+            logging.getLogger(name).setLevel(logging.INFO)
+    if a.wall_sweep:
+        from navigation.wall_sweep import explore_with_walls
+        decisions = explore_with_walls(nav, tracker, load_policy(spec), ocfg, a.mission)
+    else:
+        decisions = run_mission(nav, tracker, load_policy(spec), max_time=a.mission, cfg=ocfg,
+                                on_decision=video.on_decision if video else None)
     cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
     mission_s = nav.sim.time - ts0
     shots = None
     if a.photo_tour > 0:
-        import logging
-        logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-        logging.getLogger("photo_tour").setLevel(logging.INFO)
         from navigation.photo_tour import photo_tour
-        shots = photo_tour(nav, cands, out, max_time=a.photo_tour)
+        shots = photo_tour(nav, cands, out, det, mark=vcfg.mark, max_time=a.photo_tour)
     rows, false, rooms = score(gt, cands, evidence, bid)
     res_stop = {"min_camera_floor": a.min_camera[0], "min_camera_surfaces": a.min_camera[1],
                 "stop_with_frontiers": not a.explore_all}
@@ -191,8 +197,7 @@ def run_one(job):
                                                                          "rejected")},
            "stop_rule": res_stop, "decision_log": decisions,
            "photo_tour": None if shots is None else {
-               "taken": sum("photo" in x for x in shots), "in_frame": sum(bool(x.get("in_frame")) for x in shots),
-               "hidden": sum(bool(x.get("hidden")) for x in shots),
+               "taken": sum("photo" in x for x in shots), "found": sum(bool(x.get("found")) for x in shots),
                "pieces": len(shots), "tour_min": round((nav.sim.time - ts0 - mission_s) / 60, 2)}}
     finish(nav, det, pmap, evidence, windows, cands, out, f"{BUILDINGS[bid]['label']}: verified points of interest",
            extra={"building_result": {k: v for k, v in res.items() if k != "decision_log"}}, crime_path=False)
@@ -260,6 +265,8 @@ def main():
     ap.add_argument("--out", default=None, help="output folder (default outputs/buildings)")
     ap.add_argument("--video", type=int, nargs="*", default=None, metavar="SCENARIO",
                     help="also write mission.mp4 for these scenarios (e.g. --video 7); rendering only, same run")
+    ap.add_argument("--wall-sweep", action="store_true",
+                    help="when exploring ends, walk along the walls; explore any gap that opens (wall_sweep.py)")
     ap.add_argument("--photo-tour", type=float, default=0.0,
                     help="after scoring, photograph every piece found (photo_tour/), up to this many sim s; 0 = off")
     ap.add_argument("--jobs", type=int, default=1, help="buildings run in parallel (shared laptop: keep it small)")

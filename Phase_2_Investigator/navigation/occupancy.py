@@ -120,14 +120,25 @@ class OccupancyGrid:
     def low_obstacles(self):
         return self.low_hits >= 2
 
+    def _veto(self):
+        """Cells the front camera saw as open floor again and again (mapping/camera_freespace.py), or None."""
+        v = getattr(self, "cam_veto", None)
+        return v if v is not None and v.shape == self.shape else None
+
     def occupied(self):
-        return (self.logodds > 0.6) | self.low_obstacles()
+        occ = (self.logodds > 0.6) | self.low_obstacles()
+        v = self._veto()
+        return occ if v is None else occ & ~v
 
     def free(self):
-        return self.seen & (self.logodds < -0.3) & ~self.low_obstacles()
+        fr = self.seen & (self.logodds < -0.3) & ~self.low_obstacles()
+        v = self._veto()
+        return fr if v is None else fr | (self.seen & v)
 
     def unknown(self):
-        return (~self.seen | ((self.logodds >= -0.3) & (self.logodds <= 0.6))) & ~self.low_obstacles()
+        un = (~self.seen | ((self.logodds >= -0.3) & (self.logodds <= 0.6))) & ~self.low_obstacles()
+        v = self._veto()
+        return un if v is None else un & ~v
 
     def occupied_points_near(self, xy, radius=1.5):
         """World xy of occupied cells within radius (for the safety layer)."""

@@ -49,6 +49,7 @@ class EvidenceHook:
         except RuntimeError:
             self.missed += 1
             return
+        self.last_frame = f                               # for the camera check on the map (camera_freespace)
         t0 = time.perf_counter()
         try:
             stains, objs = self.det.detect_frame(f)
