@@ -29,11 +29,26 @@ are files (PNG map, JSON, MP4) that you, or Claude Code in the terminal, can ope
 Every one of these also runs against the **simulator presented as the dog** (`--link sim`), so you can
 rehearse a session without the robot.
 
-**The red vinyl search** (crime-dog mission) runs over Wi-Fi with its own script:
-`python scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420` (the dog moves; start it in the middle of the
-section to search, after a power cycle or driven there with the remote, never carried). Run 15 (5 Dec 2026), the
-first fully successful run: 7 of 7 confirmed pieces red vinyl, 0 false, 11.1 min. See
-[`docs/crime_mapping.md`](../docs/crime_mapping.md#run-15-a-12-x-12-m-box-the-policys-own-checks-close-photos-decide-2026-12-05).
+**The red vinyl search** (crime-dog mission) runs over Wi-Fi with its own script. The dog moves: start it in the
+middle of the section to search, after a power cycle or driven there with the remote, **never carried** (its
+odometry keeps counting, so a carried dog starts with the wrong pose and smears its map). Someone stands by with
+the remote; SPACE / ESC in the terminal stops it.
+
+```bash
+python scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420
+#   12 x 12 m box (--extent), distilled policy alone, close photos decide, review window, walk back
+#   records the dog's camera to outputs/real_mission/<run>/camera.mp4 (--no-record to turn off)
+python scripts/review_gui.py outputs/real_mission/<run>     # the review window again, without the dog
+```
+
+| Run (5 Dec 2026) | Confirmed | User: vinyl / not | Whole run | Back at start |
+|---|---|---|---|---|
+| 15, first fully successful | 7 | 7 / 0 | 11.1 min | 0.26 m |
+| **22, final, recorded on video** | **11** | **11 / 0** | 12.3 min | 0.19 m |
+
+How a mission works, the run 22 video and walkthrough, every full run and the test runs:
+[Phase 2 README, section 8](../README.md#8-the-crime-dog-mission-red-vinyl-search-in-simulation-and-on-the-real-go2);
+every run in order: [`docs/crime_mapping.md`](../docs/crime_mapping.md#first-real-dog-runs-with-the-single-decision-loop-2026-12-05).
 
 ---
 

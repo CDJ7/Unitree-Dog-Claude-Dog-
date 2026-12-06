@@ -79,9 +79,15 @@ phases.
 **On the real dog** (`scripts/real_mission.py`), the distilled policy runs on its own in a 12 x 12 m box, so it
 checks promising pieces up close while it explores; afterwards each confirmed piece's photo-tour photo decides
 its verdict (`photo_tour.tour_verdicts`). Run 15 (5 Dec 2026): 7 confirmed, all 7 red vinyl by the user's
-labels, 0 false, 3 stuck events. Wrapping the policy in `ExploreFirstPolicy` (`--explore-first`) was faster to
+labels, 0 false, 3 stuck events. Run 22, the final run, recorded on video: 11 confirmed, all 11 vinyl, 0 false,
+4 stuck events, 12.3 min ([Phase 2 README, section 8.3](../README.md#83-the-final-run-on-video-run-22)). Wrapping the policy in `ExploreFirstPolicy` (`--explore-first`) was faster to
 map but confirmed pieces from passing glances (run 9: 2 of 4 confirmed pieces not vinyl). What did not help: a stronger teacher, softer / sharper targets, bigger networks (the teacher's values
 come from 2 rollouts and are noisy; details in `docs/crime_mapping.md`).
+
+**Planner escape when boxed in** (`planner.CostField`, after real run 18): the robot's cell may sit inside an
+inflated obstacle zone, so the planner lets it leave through a 0.35 m escape disk. When that still reaches fewer than
+200 cells (boxed in, for example by someone's legs), the disk widens to 0.6 m, then 0.9 m, and may cross occupied
+cells; the 10 cm LiDAR guard still stops the dog before anything it would touch (`tests/test_planner_escape.py`).
 
 ## Where simulation and the real Go2 differ
 

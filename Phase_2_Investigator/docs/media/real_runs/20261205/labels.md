@@ -151,3 +151,38 @@ The user sent the dog to C10 twice and to C1 once from the window (`run15_photos
 ## Run 8 (`outputs/real_mission/20261205_194835`), labels given in the chat
 
 User: "Yes C7, C4 and C0 are all the vinyl (blood)." These were the three pieces found in run 8's photo tour.
+
+## Run 21: stopped after 37 s
+
+The first camera recorder hung while starting its encoder (no video). Stopped by hand; no results.
+
+## Run 22, first try: `outputs/real_mission/20261205_225103` (not used)
+
+Stopped with the stop key at 3.7 min after 7 stuck events by a step ladder. The user asked not to use it
+("dont use run 22, try again now and make this run 22 record it"). No labels.
+
+## Run 22: `outputs/real_mission/20261205_225554`
+
+Settings as run 20, plus the camera recording (`camera.mp4`). Labels set by the user in the review window
+(`run22_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C10 | confirmed | floor | found | **vinyl** |
+| C4 | confirmed | wall | found | **vinyl** |
+| C9 | confirmed | floor | found | **vinyl** |
+| C11 | confirmed | floor | found | **vinyl** |
+| C0 | confirmed (probable before) | wall | found, 0.61 m off | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C3 | confirmed | wall | found | **vinyl** |
+| C7 | confirmed (probable before) | wall | found, 0.60 m off | **vinyl** |
+| C6 | confirmed | wall | skipped (no clear view) | **vinyl** |
+| C8 | confirmed | floor | skipped (no clear view) | **vinyl** |
+| C13 | confirmed | wall | skipped (no clear view) | **vinyl** |
+| C12 | rejected (confirmed before) | floor | not found | not vinyl |
+| C2 | rejected (confirmed before) | wall | not found | not vinyl |
+| C5 | rejected (confirmed before) | wall | not found | not vinyl |
+
+The user sent the dog to C12 and C5 from the window (`run22_photos/C12_goto1.jpg`, `C5_goto2.jpg`; not found
+either). Video: `run22_camera_4x.mp4`, `run22_camera_realtime.mp4`; stills `run22_video_stills.jpg`,
+`run22_photo_tour_video_frames.jpg`; GIF `run22_mission_40x.gif`.
