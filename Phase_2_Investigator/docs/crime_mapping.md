@@ -372,3 +372,37 @@ not found in the photo. User's labels: C0, C1 and C3 vinyl; C2, C4 and C5 not vi
 Left: the pieces with the user's labels, and the map (pieces green = vinyl, red = not; the selected piece ringed;
 the dog's path in blue; live dog position when connected). Right: the selected piece's tour photo. With the dog
 connected, "Go to it" walks it to the piece for a new photo.*
+
+### Run 15: a 12 x 12 m box, the policy's own checks, close photos decide (2026-12-05)
+
+Runs 10-14 tried to reach other parts of the room (whole-room maps, earlier runs' maps carried over, a new start at
+the far end of the aisle). The user stopped that approach ("it has only gotten worse") and asked to combine the
+best of the runs so far: the accuracy of runs 1-2, where the distilled policy alone mixed close checks of promising
+pieces into exploring, with the newer navigation that rarely gets stuck. Run 15 used:
+
+* **A 12 x 12 m box** around the start (`--extent`, now the default).
+* **The distilled policy alone** (`--explore-first` is now off by default). With explore first, checks waited for
+  the photo tour, so pieces were confirmed from passing glances (2 of run 9's 4 confirmed pieces were not vinyl).
+* **The close photo decides** (`navigation/photo_tour.tour_verdicts`): a piece found in its photo-tour photo is
+  confirmed; one photographed but not found is rejected. This replaces the old pipeline's revisit, whose photos
+  from 2-3.5 m put pieces 0.5-1.3 m off.
+* Kept from the newer runs: the turning rules in narrow places, explore-all, the camera check, the photo tour,
+  the review window and the walk back to the start.
+
+Results (`run15_*` in [`media/real_runs/20261205/`](media/real_runs/20261205/labels.md)):
+
+* The search ended at 268.5 s: 37 candidates from 492 sightings; 7 confirmed, 1 unconfirmed, 29 rejected.
+  The policy chose close checks of promising tracks while exploring. 3 stuck events, all in one corner near
+  (4.3, 1.7); the dog backed out each time.
+* The photo tour took 74.5 s: all 7 confirmed pieces found in their photos, 1.15-1.42 m away, 0.10-0.34 m from
+  where the map put them. The close photos changed no verdicts.
+* **The user labelled all 7 confirmed pieces as vinyl** (walls C0, C1, C5, C6; floor C2, C3, C4) and the one
+  unconfirmed piece, C10, as not vinyl: no false confirmations. The user also sent the dog to C10 twice and to C1
+  once from the review window.
+* The whole run took 11.1 min; the dog walked back to within 0.26 m of its start.
+
+![Run 15: the photo tour](media/real_runs/20261205/run15_photo_tour_sheet.jpg)
+
+*Run 15's photo tour: every confirmed piece, found in its photo (yellow ring). The user labelled all 7 vinyl.*
+
+![Run 15: map](media/real_runs/20261205/run15_map.png)

@@ -136,8 +136,8 @@ def review_window(nav, det, vcfg, cands, out, home_xy, home_yaw):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ip", required=True, help="the dog's IP on the router")
-    ap.add_argument("--extent", nargs=2, type=float, default=(30.0, 30.0), metavar=("W", "H"),
-                    help="map size in metres, centred on the start (default 30 x 30: no box, the whole room; "
+    ap.add_argument("--extent", nargs=2, type=float, default=(12.0, 12.0), metavar=("W", "H"),
+                    help="map size in metres, centred on the start (default 12 x 12 m: the section the pieces are in; "
                          "frontiers outside are never visited, so a smaller one keeps the dog in)"
                          " ("
                          "outside are never visited, so it also keeps the dog in)")
@@ -163,9 +163,14 @@ def main():
                     help="(default) do not stop while a reachable frontier is left: map the whole room")
     ap.add_argument("--may-stop-early", dest="explore_all", action="store_false",
                     help="let the policy stop while frontiers are left")
-    ap.add_argument("--no-explore-first", dest="explore_first", action="store_false",
-                    help="let the policy mix checks and views into exploration (default: frontiers first, "
-                         "ExploreFirstPolicy)")
+    ap.add_argument("--explore-first", action="store_true", default=False,
+                    help="frontiers only until the map is done, then checks (ExploreFirstPolicy). Off by default: "
+                         "the policy alone mixes close checks of promising pieces into exploring, as in real runs 1-2 "
+                         "(2026-12-05: run 2 had no false confirmations and no stuck events; runs 9-10 with explore "
+                         "first confirmed pieces from passing glances and 2 of run 9's 4 confirmations were not vinyl)")
+    ap.add_argument("--no-explore-first", dest="explore_first", action="store_false", help=argparse.SUPPRESS)
+    ap.add_argument("--no-tour-verdicts", dest="tour_verdicts", action="store_false",
+                    help="do not let the photo tour's close photos change the verdicts")
     ap.add_argument("--no-camera-check", dest="camera_check", action="store_false",
                     help="do not let the camera's view of open floor overrule LiDAR walls in the map "
                          "(mapping/camera_freespace.py)")
@@ -340,7 +345,13 @@ def main():
                 from navigation.photo_tour import photo_tour
                 phase = "photo tour"
                 log.info("Photo tour: one photo of every piece found (up to %.0f s; SPACE = stop)", a.photo_tour)
-                photo_tour(nav, cands, out, det, mark=vcfg.mark, max_time=a.photo_tour)
+                shots = photo_tour(nav, cands, out, det, mark=vcfg.mark, max_time=a.photo_tour)
+                if a.tour_verdicts:
+                    from navigation.photo_tour import tour_verdicts
+                    from analysis.verify import write_outputs
+                    changed = tour_verdicts(cands, shots)
+                    write_outputs(cands, evidence, out)
+                    log.info("Close photos changed %d verdicts: %s", len(changed), ", ".join(changed) or "none")
         if a.gui and cands is not None:
             phase = "review"
             review_window(nav, det, vcfg, cands, out, home_xy, home_yaw)

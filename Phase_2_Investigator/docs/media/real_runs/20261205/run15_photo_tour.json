@@ -1,0 +1,208 @@
+{
+ "shots": [
+  {
+   "id": "C4",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.6045605924115958,
+   "xyz": [
+    0.853,
+    -0.79,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    2.1,
+    -0.15
+   ],
+   "distance_m": 1.4,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.1,
+   "detected_xyz": [
+    0.761,
+    -0.817,
+    0.001
+   ],
+   "photo": "photo_tour/C4.jpg",
+   "crop": "photo_tour/C4_crop.jpg"
+  },
+  {
+   "id": "C1",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.8886421230476238,
+   "xyz": [
+    0.916,
+    -1.235,
+    0.238
+   ],
+   "reached": true,
+   "dog_xy": [
+    0.37,
+    -0.19
+   ],
+   "distance_m": 1.18,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.25,
+   "detected_xyz": [
+    0.715,
+    -1.211,
+    0.383
+   ],
+   "photo": "photo_tour/C1.jpg",
+   "crop": "photo_tour/C1_crop.jpg"
+  },
+  {
+   "id": "C0",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.9681471280327625,
+   "xyz": [
+    0.483,
+    -1.195,
+    0.463
+   ],
+   "reached": true,
+   "dog_xy": [
+    0.1,
+    -0.11
+   ],
+   "distance_m": 1.15,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.33,
+   "detected_xyz": [
+    0.798,
+    -1.15,
+    0.376
+   ],
+   "photo": "photo_tour/C0.jpg",
+   "crop": "photo_tour/C0_crop.jpg"
+  },
+  {
+   "id": "C3",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.7179535288407612,
+   "xyz": [
+    -0.989,
+    -0.665,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    0.13,
+    -0.14
+   ],
+   "distance_m": 1.24,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.2,
+   "detected_xyz": [
+    -0.946,
+    -0.469,
+    0.001
+   ],
+   "photo": "photo_tour/C3.jpg",
+   "crop": "photo_tour/C3_crop.jpg"
+  },
+  {
+   "id": "C5",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.5999498788005319,
+   "xyz": [
+    -1.958,
+    -1.05,
+    0.213
+   ],
+   "reached": true,
+   "dog_xy": [
+    -0.84,
+    -0.17
+   ],
+   "distance_m": 1.42,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.19,
+   "detected_xyz": [
+    -2.071,
+    -0.951,
+    0.33
+   ],
+   "photo": "photo_tour/C5.jpg",
+   "crop": "photo_tour/C5_crop.jpg"
+  },
+  {
+   "id": "C2",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.7193097813603307,
+   "xyz": [
+    -2.177,
+    -0.74,
+    0.069
+   ],
+   "reached": true,
+   "dog_xy": [
+    -0.97,
+    -0.41
+   ],
+   "distance_m": 1.25,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.16,
+   "detected_xyz": [
+    -2.228,
+    -0.599,
+    0.001
+   ],
+   "photo": "photo_tour/C2.jpg",
+   "crop": "photo_tour/C2_crop.jpg"
+  },
+  {
+   "id": "C6",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.6355526525244646,
+   "xyz": [
+    -2.367,
+    -1.125,
+    0.347
+   ],
+   "reached": true,
+   "dog_xy": [
+    -1.2,
+    -0.45
+   ],
+   "distance_m": 1.35,
+   "tries": [
+    "facing it"
+   ],
+   "found": true,
+   "offset_m": 0.34,
+   "detected_xyz": [
+    -2.26,
+    -0.896,
+    0.581
+   ],
+   "photo": "photo_tour/C6.jpg",
+   "crop": "photo_tour/C6_crop.jpg"
+  }
+ ],
+ "tour_s": 74.5
+}

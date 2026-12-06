@@ -92,3 +92,17 @@ def test_review_map_marks_pieces_and_dog():
     assert tuple(img[v, u]) == (30, 170, 30)                    # C0: green, labelled vinyl
     u, v = to_px((3.5, 2.0))
     assert tuple(img[v, u]) == (220, 40, 40)                    # C1: red, not vinyl
+
+
+def test_close_photo_decides_the_verdict():
+    import types
+    from navigation.photo_tour import tour_verdicts
+    c = lambda i, v: types.SimpleNamespace(id=i, verdict=v, reason="seen while exploring")
+    cands = [c("C0", "probable"), c("C1", "confirmed"), c("C2", "confirmed"), c("C3", "unconfirmed")]
+    shots = [{"id": "C0", "photo": "photo_tour/C0.jpg", "found": True, "distance_m": 1.3},
+             {"id": "C1", "photo": "photo_tour/C1.jpg", "found": False, "distance_m": 1.1},
+             {"id": "C2", "skipped": "no reachable spot with a clear view of it"}]
+    changed = tour_verdicts(cands, shots)
+    assert [x.verdict for x in cands] == ["confirmed", "rejected", "confirmed", "unconfirmed"]
+    assert changed == ["C0 probable -> confirmed", "C1 confirmed -> rejected"]
+    assert "not found in its close photo" in cands[1].reason
