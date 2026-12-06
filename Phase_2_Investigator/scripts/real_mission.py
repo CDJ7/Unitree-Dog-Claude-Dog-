@@ -27,6 +27,7 @@ so the dog cannot leave the room through an open door. Run it from your own term
 (the keyboard is captured globally).
 Outputs: outputs/real_mission/<time>/: map.png, report.html (every candidate with its photos and verdict),
 verification.json, pois.json (verified), pois_all.json (raw), reconstruction.json, evidence/<candidate>/,
+photo_tour/ (one photo per piece found, taken after the mission; sheet.jpg), map_grid.npz,
 sightings/, frames/, progress.json (checkpointed every 30 s during the run).
 """
 import argparse
@@ -92,6 +93,11 @@ def main():
     ap.add_argument("--driver", default="pursuit",
                     help="pursuit (default on the dog until the learned driver has been tried there) or "
                          "td7:weights/td7_driver.pt")
+    ap.add_argument("--explore-all", action="store_true",
+                    help="do not stop while a reachable frontier is left (map the whole room; longer missions)")
+    ap.add_argument("--photo-tour", type=float, default=300.0,
+                    help="after the mission, go back and photograph every piece found, for up to this many s "
+                         "(photo_tour/ in the output folder); 0 = off")
     ap.add_argument("--dry-run", action="store_true", help="connect, stand-check and sense for 20 s; never move")
     ap.add_argument("--config", default=str(ROOT / "real/real_go2.yaml"))
     a = ap.parse_args()
@@ -102,7 +108,7 @@ def main():
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)         # background jobs inherit SIGINT as ignored: take it back
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation"):
+    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation", "photo_tour"):
         logging.getLogger(n).setLevel(logging.INFO)
 
     cfg = yaml.safe_load(open(a.config))
@@ -218,9 +224,17 @@ def main():
                                   cfg.get("mission", {}).get("min_camera_surfaces", 0.0))
             log.info("Stop rule: camera must have seen %.0f%% of the floor and %.0f%% of the walls", 100 * mc[0],
                      100 * mc[1])
+            if a.explore_all:
+                log.info("Explore-all: no stopping while a reachable frontier is left")
             decisions = run_mission(nav, tracker, policy, max_time=a.mission,
-                                    cfg=OptionConfig(min_camera_floor=mc[0], min_camera_surfaces=mc[1]))
+                                    cfg=OptionConfig(min_camera_floor=mc[0], min_camera_surfaces=mc[1],
+                                                     stop_with_frontiers=not a.explore_all))
             cands = verify(nav, det, evidence, out, cfg=vcfg, active=False)
+            if a.photo_tour > 0:
+                from navigation.photo_tour import photo_tour
+                phase = "photo tour"
+                log.info("Photo tour: one photo of every piece found (up to %.0f s; SPACE = stop)", a.photo_tour)
+                photo_tour(nav, cands, out, max_time=a.photo_tour)
         phase = "done"
     except Abort:
         log.warning("EMERGENCY STOP during %s: mission aborted by SPACE/ESC", phase)
