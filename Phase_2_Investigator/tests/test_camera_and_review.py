@@ -106,3 +106,14 @@ def test_close_photo_decides_the_verdict():
     assert [x.verdict for x in cands] == ["confirmed", "rejected", "confirmed", "unconfirmed"]
     assert changed == ["C0 probable -> confirmed", "C1 confirmed -> rejected"]
     assert "not found in its close photo" in cands[1].reason
+
+
+def test_orange_candidates_are_rejected():
+    import types
+    from analysis.verify import VerifyConfig, decide
+    c = lambda hue: types.SimpleNamespace(hue=hue, revisit=None, passive="confirmed up close", frames=20,
+                                          similarity=0.62, viewpoints=3, ratio=0.8, verdict="", reason="")
+    cfg = VerifyConfig(max_hue=4.5)
+    assert decide(c(6.0), cfg).verdict == "rejected"            # the orange rail part (run 16 C3)
+    assert decide(c(4.0), cfg).verdict == "confirmed"           # the most orange vinyl piece seen (run 8 C7)
+    assert decide(c(6.0), VerifyConfig()).verdict == "confirmed"   # off unless set

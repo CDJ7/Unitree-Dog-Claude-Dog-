@@ -13,22 +13,34 @@ from skimage.graph import MCP_Geometric
 class CostField:
     """Cumulative traversal cost from the robot's cell to every cell."""
 
-    def __init__(self, grid, cost, start_xy, escape_radius=0.35):
+    def __init__(self, grid, cost, start_xy, escape_radius=0.35, wider=(0.6, 0.9), min_reach=200):
+        """escape_radius: the robot may stand inside an inflated zone (near a wall): cells within it that are
+        inflated but not occupied get a high cost, so it can leave. If that still reaches fewer than min_reach
+        cells (boxed in, e.g. by a person's legs next to it: real dog 2026-12-05, run 18, every path "unreachable"
+        while the saved map had 0.51 m clearance), the escape disk widens (`wider`) and may also cross occupied
+        cells. The robot's own 10 cm LiDAR guard still stops it before anything it would touch."""
         self.grid = grid
-        cost = cost.copy()
         r0, c0 = grid.to_cell(start_xy)
-        # the robot may stand inside an inflated zone (near a wall): let it leave
-        k = int(escape_radius / grid.res)
-        rr, cc = np.mgrid[r0 - k:r0 + k + 1, c0 - k:c0 + k + 1]
-        ok = grid.inside(rr, cc) & ((rr - r0) ** 2 + (cc - c0) ** 2 <= k * k)
         occ = grid.occupied()
-        esc = ok.copy()
-        esc[ok] &= ~np.isfinite(cost[rr[ok], cc[ok]]) & ~occ[rr[ok], cc[ok]]
-        cost[rr[esc], cc[esc]] = 20.0
-        self.cost = cost
         self.start = (int(r0), int(c0))
-        self.mcp = MCP_Geometric(np.where(np.isfinite(cost), cost, -1.0), fully_connected=True)
-        self.cum, _ = self.mcp.find_costs([self.start])
+        for i, rad in enumerate((escape_radius,) + tuple(wider)):
+            c = cost.copy()
+            k = int(rad / grid.res)
+            rr, cc = np.mgrid[r0 - k:r0 + k + 1, c0 - k:c0 + k + 1]
+            ok = grid.inside(rr, cc) & ((rr - r0) ** 2 + (cc - c0) ** 2 <= k * k)
+            rr, cc = rr[ok], cc[ok]
+            esc = ~np.isfinite(c[rr, cc])
+            if i == 0:
+                esc &= ~occ[rr, cc]
+            c[rr[esc], cc[esc]] = np.where(occ[rr[esc], cc[esc]], 50.0, 20.0)
+            if grid.inside(r0, c0) and not np.isfinite(c[r0, c0]):
+                c[r0, c0] = 20.0
+            self.cost = c
+            self.mcp = MCP_Geometric(np.where(np.isfinite(c), c, -1.0), fully_connected=True)
+            self.cum, _ = self.mcp.find_costs([self.start])
+            if int(np.isfinite(self.cum).sum()) - len(rr) >= min_reach:
+                break
+        self.escape_used = rad
 
     def reachable(self):
         return np.isfinite(self.cum)

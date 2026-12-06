@@ -23,6 +23,16 @@ evidence, on floors and walls), checks them up close and reports where they are,
 10 cm to anything. It runs on the real dog over Wi-Fi (`Phase_2_Investigator/scripts/real_mission.py`) and in a
 MuJoCo simulator with the same code path.
 
+- **First fully successful real-dog run (run 15, 5 Dec 2026):** in a 12 x 12 m box around its start, the Go2
+  confirmed **7 pieces and all 7 were red vinyl** (4 on cabinet walls, 3 on the floor), **0 false
+  confirmations** (user's labels). The policy made close checks of promising pieces while exploring (4.5 min);
+  a photo tour then photographed every confirmed piece from 1.15-1.42 m and found each one in its photo (74.5 s);
+  the user labelled the photos in the review window and the dog walked back to within 0.26 m of its start
+  (11.1 min in all). Results: [run 15](Phase_2_Investigator/docs/crime_mapping.md#run-15-a-12-x-12-m-box-the-policys-own-checks-close-photos-decide-2026-12-05),
+  files in [`docs/media/real_runs/20261205/`](Phase_2_Investigator/docs/media/real_runs/20261205/labels.md).
+
+  ![Run 15: every confirmed piece in its close photo](Phase_2_Investigator/docs/media/real_runs/20261205/run15_photo_tour_sheet.jpg)
+
 - **Mission policy:** one decision loop (explore, look, check a likely piece, or stop) driven by a policy distilled
   in a whole-mission simulator. 40 % faster than the old explore -> patrol -> revisit mission for the same share
   of pieces found ([navigation/README.md](Phase_2_Investigator/navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl)).

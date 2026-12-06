@@ -1,0 +1,150 @@
+{
+ "shots": [
+  {
+   "id": "C10",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.35307343629859295,
+   "xyz": [
+    4.725,
+    3.125,
+    0.001
+   ],
+   "reached": true,
+   "dog_xy": [
+    3.47,
+    2.16
+   ],
+   "distance_m": 1.58,
+   "tries": [
+    "facing it",
+    "turned +25 deg",
+    "turned -25 deg"
+   ],
+   "found": false,
+   "photo": "photo_tour/C10.jpg"
+  },
+  {
+   "id": "C5",
+   "verdict": "probable",
+   "surface": "wall",
+   "similarity": 0.6917537084801901,
+   "xyz": [
+    2.15,
+    3.761,
+    0.234
+   ],
+   "reached": false,
+   "skipped": "could not reach the photo spot"
+  },
+  {
+   "id": "C0",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 1.0,
+   "xyz": [
+    1.813,
+    2.264,
+    0.374
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C6",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.6012718091066365,
+   "xyz": [
+    1.655,
+    1.827,
+    0.008
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C9",
+   "verdict": "unconfirmed",
+   "surface": "floor",
+   "similarity": 0.52,
+   "xyz": [
+    1.974,
+    1.773,
+    0.001
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C4",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.6646090534979423,
+   "xyz": [
+    1.106,
+    -0.369,
+    0.052
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C1",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.8883756054543839,
+   "xyz": [
+    0.615,
+    -0.643,
+    0.3
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C8",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.5982105163079717,
+   "xyz": [
+    -0.783,
+    -0.589,
+    0.001
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C3",
+   "verdict": "confirmed",
+   "surface": "floor",
+   "similarity": 0.7380952380952381,
+   "xyz": [
+    -1.846,
+    -1.038,
+    0.086
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C11",
+   "verdict": "unconfirmed",
+   "surface": "wall",
+   "similarity": 0.5850597516332382,
+   "xyz": [
+    -2.439,
+    -1.561,
+    0.323
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  },
+  {
+   "id": "C2",
+   "verdict": "confirmed",
+   "surface": "wall",
+   "similarity": 0.7619047619047619,
+   "xyz": [
+    4.688,
+    -0.286,
+    0.39
+   ],
+   "skipped": "no reachable spot with a clear view of it"
+  }
+ ],
+ "tour_s": 78.3
+}

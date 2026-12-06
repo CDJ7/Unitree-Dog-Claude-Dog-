@@ -53,6 +53,81 @@ The labels were set by the user in the review window at the end of the run (`run
 The user also sent the dog to C2 twice from the window ("Go to it"); neither new photo found the piece
 (`run9_photos/C2_goto1.jpg`, `C2_goto2.jpg`).
 
+## Run 20: `outputs/real_mission/20261205_223254`
+
+New vinyl pieces (put down before run 18). Settings as run 17, plus the planner fix. Labels set by the user in the
+review window (`run20_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | floor | found | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C3 | confirmed | floor | found | **vinyl** |
+| C4 | confirmed | wall | found | **vinyl** |
+| C5 | confirmed (unconfirmed before its tour photo) | wall | found | **vinyl** |
+| C7 | confirmed (probable before) | floor | found | **vinyl** |
+| C9 | confirmed (probable before) | floor | found, 0.65 m off | **vinyl** |
+| C10 | confirmed | floor | found | **vinyl** |
+| C11 | confirmed | wall | found | **vinyl** |
+| C2 | confirmed | floor | skipped (no clear view) | **vinyl** |
+| C12 | confirmed | wall | found | not vinyl (orange items in a machine behind glass) |
+
+C8 (confirmed before its tour photo) was not found in its photo and was rejected; the user sent the dog back to it
+once (`run20_photos/C8_goto1.jpg`, not found either). Not labelled.
+
+## Run 19: stopped after 3 s
+
+The dog had been carried back to the middle after run 18 (its odometry still read the run 18 spot). No results.
+
+## Run 18: `outputs/real_mission/20261205_221927`
+
+New vinyl pieces. The photo tour was cut short (the dog was boxed in, see crime_mapping.md), so the user labelled
+from the search photos in the review window (`run18_labels.json`):
+
+| Piece | Verdict | Surface | User's label |
+|---|---|---|---|
+| C0, C1, C2 | confirmed | wall | **vinyl** |
+| C3, C4, C6, C8 | confirmed | floor | **vinyl** |
+| C5 | probable | wall | not vinyl |
+| C9 | unconfirmed | floor | **vinyl** (missed) |
+| C11 | unconfirmed | wall | **vinyl** (missed) |
+
+C10 (confirmed, hue 4.0) was rejected when its close photo did not show it; not labelled.
+
+## Run 17: `outputs/real_mission/20261205_220636`
+
+Settings: as run 16, plus the orange rule (`verify.max_hue: 4.5`). Labels set by the user in the review window
+(`run17_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | wall | found | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C2 | confirmed | floor | found | **vinyl** |
+| C3 | confirmed | floor | found | **vinyl** |
+| C6 | rejected (unconfirmed before its tour photo) | floor | not found | not vinyl |
+| C7 | unconfirmed | - | not in the tour | not vinyl |
+
+The user sent the dog to C6 three times and to C2 once from the window (`run17_photos/*_goto*.jpg`). C4 and C5
+were rejected as orange and not shown in the window; their crops (`run17_orange_rejected_C4_C5.jpg`) show the
+orange rail part and an orange object, not vinyl (judged from the photos; not labelled by the user).
+
+## Run 16: `outputs/real_mission/20261205_215329`
+
+Settings: the same as run 15. Labels set by the user in the review window (`run16_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | wall | found | **vinyl** |
+| C1 | confirmed | floor | found | **vinyl** |
+| C2 | confirmed | floor | found | **vinyl** |
+| C4 | confirmed | floor | found | **vinyl** |
+| C5 | confirmed | wall | found | **vinyl** |
+| C3 | confirmed | wall | found | not vinyl (the orange part on the floor rail) |
+| C6 | confirmed (unconfirmed before its tour photo) | floor | found | not vinyl (the same rail part) |
+
+The user sent the dog to C2 once from the window (`run16_photos/C2_goto1.jpg`).
+
 ## Run 15: `outputs/real_mission/20261205_213803`
 
 Settings: `scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420` with the defaults of that day's last commit:

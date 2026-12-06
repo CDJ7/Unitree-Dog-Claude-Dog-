@@ -29,6 +29,12 @@ are files (PNG map, JSON, MP4) that you, or Claude Code in the terminal, can ope
 Every one of these also runs against the **simulator presented as the dog** (`--link sim`), so you can
 rehearse a session without the robot.
 
+**The red vinyl search** (crime-dog mission) runs over Wi-Fi with its own script:
+`python scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420` (the dog moves; start it in the middle of the
+section to search, after a power cycle or driven there with the remote, never carried). Run 15 (5 Dec 2026), the
+first fully successful run: 7 of 7 confirmed pieces red vinyl, 0 false, 11.1 min. See
+[`docs/crime_mapping.md`](../docs/crime_mapping.md#run-15-a-12-x-12-m-box-the-policys-own-checks-close-photos-decide-2026-12-05).
+
 ---
 
 ## 1. Set up the Linux laptop (once)

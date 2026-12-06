@@ -406,3 +406,91 @@ Results (`run15_*` in [`media/real_runs/20261205/`](media/real_runs/20261205/lab
 *Run 15's photo tour: every confirmed piece, found in its photo (yellow ring). The user labelled all 7 vinyl.*
 
 ![Run 15: map](media/real_runs/20261205/run15_map.png)
+
+### Run 16: the same settings again, and orange is not vinyl (2026-12-05)
+
+Run 16 repeated run 15 (same command, the dog walked back to the middle by run 15). Results (`run16_*`):
+
+* The search ended at 182.2 s with no stuck events: 26 candidates from 486 sightings.
+* The photo tour took 116.7 s: 7 pieces photographed from 1.19-1.42 m, all 7 found in their photos (0.12-0.55 m
+  from where the map put them); C6 went from unconfirmed to confirmed on its photo. 7 confirmed in all.
+* **The user labelled 5 of the 7 as vinyl** (C0, C1, C2, C4, C5). **C3 and C6 are not vinyl:** both are the red-orange
+  part lying on the floor rail across the aisle (the same object as run 1's false C1). The close photo cannot
+  reject it: the detector finds that part in the photo too.
+* The whole run took 9.9 min; the dog walked back to within 0.16 m of its start.
+
+**Fix: orange is not vinyl** (`verify.max_hue: 4.5` in `real/real_go2.yaml`, `analysis/verify.decide`). On every
+labelled real run (8, 9, 10, 15, 16), each vinyl piece's median hue was -1 to 4; run 16's C3 (6) and C6 (5) and
+run 15's C10 (7) were above. A candidate with a median hue above 4.5 is now rejected before anything else.
+Applied to runs 15 and 16 it rejects C3, C6 and C10 and keeps every piece the user labelled vinyl. Limits: the
+margin is one hue step (run 8's C7, vinyl, had hue 4.0; run 1's false C1, the rail part, also 4.0), and colour does
+not catch run 9's false pieces (hue 0-3).
+
+![Run 16: the photo tour](media/real_runs/20261205/run16_photo_tour_sheet.jpg)
+
+*Run 16's photo tour. User's labels: C0, C1, C2, C4 and C5 vinyl; C3 and C6 (the orange part on the floor rail) not.*
+
+### Run 17: the orange rule on the dog (2026-12-05)
+
+Same settings as run 16, plus `verify.max_hue: 4.5`. Results (`run17_*`):
+
+* The search ended at 269.3 s: 24 candidates from 451 sightings. 4 stuck events, all at (3.8, 0.1) near the east
+  end; after the fourth the user drove the dog out with the remote and the run carried on.
+* **The orange rule rejected 8 candidates** (median hue 6.0-12.0), among them C4, 19 of 22 frames (the orange part
+  on the floor rail again, where run 16's C3 and C6 were) and C5 (an orange object under a cabinet):
+  `run17_orange_rejected_C4_C5.jpg`.
+* The photo tour took 74.4 s: the 4 confirmed pieces were found in their photos (1.11-1.23 m away, 0.24-0.43 m off);
+  C6 (unconfirmed) was not found and was rejected.
+* **The user labelled all 4 confirmed pieces as vinyl** (C0, C1, C2, C3) and C6 and C7 (unconfirmed) as not vinyl:
+  no false confirmations. Fewer pieces than runs 15-16 (7 each): the 4 stuck events took about 2 min of the search.
+* The whole run took 8.0 min; the dog walked back to within 0.10 m of its start.
+
+![Run 17: the photo tour](media/real_runs/20261205/run17_photo_tour_sheet.jpg)
+
+![Run 17: candidates rejected as orange](media/real_runs/20261205/run17_orange_rejected_C4_C5.jpg)
+
+*Rejected by the orange rule in run 17: C4 (top, the orange part on the floor rail) and C5 (bottom, an orange
+object under a cabinet). Crops from the run's `evidence/` folders.*
+
+### Runs 18-20: new vinyl pieces, and a planner that does not give up when boxed in (2026-12-05)
+
+The user put down new vinyl pieces for runs 18-20. Same settings as run 17.
+
+**Run 18** (`run18_*`): the search ended at 273.3 s, 35 candidates from 835 sightings; the orange rule rejected 13
+(among them C7, the orange part on the floor rail). 7 confirmed, 1 probable, 2 unconfirmed. On the way to its
+second photo the dog was boxed in at (3.5, 2.15) (front 0.06 m, rear 0.14 m): from there every path planned as
+blocked, so the tour skipped the other 10 pieces and the walk back failed ("no path"); the user drove it out.
+The user labelled from the search photos: **all 7 confirmed pieces vinyl, 0 false**; C5 (probable) not vinyl;
+C9 and C11 (unconfirmed) vinyl, so missed. C10 (confirmed, hue 4.0) was not found in its close photo and was
+rejected. 5 stuck events; 7.0 min.
+
+**Fix** (`navigation/planner.CostField`): the robot's cell may sit inside an inflated obstacle zone, so the planner
+lets it leave through a 0.35 m escape disk. When that still reaches almost nothing (fewer than 200 cells: boxed in,
+for example by someone's legs next to the dog; the map saved at the end of run 18 had 0.51 m clearance there),
+the disk widens to 0.6 m, then 0.9 m, and may cross occupied cells. The 10 cm LiDAR guard still stops the dog
+before anything it would touch. Test: `tests/test_planner_escape.py`.
+
+**Run 19** was stopped after 3 s: the dog had been carried back to the middle (its odometry still read the run 18
+spot), which smears its LiDAR map. After a full power cycle the same command became run 20.
+
+**Run 20** (`run20_*`): the search ended at 210.3 s with 1 stuck event; 39 candidates from 661 sightings; the
+orange rule rejected 12. The photo tour (169.5 s) photographed 11 pieces from 0.96-1.41 m; 10 were found in
+their photos (0.12-0.65 m off) and C8 was not, so the close photos changed 4 verdicts (C5, C7, C9 up to confirmed;
+C8 rejected). C2 was skipped (no reachable spot with a clear view). 11 confirmed in all: **the user labelled 10
+as vinyl**; C12 (hue 3.0) is not: orange items in a machine behind glass, red enough to pass the colour rule.
+The whole run took 8.1 min; the dog walked back to within 0.09 m of its start.
+
+| Run | Confirmed | User: vinyl / not | Stuck | Minutes | Back at start |
+|---|---|---|---|---|---|
+| 15 | 7 | 7 / 0 | 3 | 11.1 | 0.26 m |
+| 16 | 7 | 5 / 2 (orange rail part) | 0 | 9.9 | 0.16 m |
+| 17 | 4 | 4 / 0 | 4 | 8.0 | 0.10 m |
+| 18 | 7 | 7 / 0 (tour cut short) | 5 | 7.0 | not reached |
+| 20 | 11 | 10 / 1 (orange items behind glass) | 1 | 8.1 | 0.09 m |
+
+![Run 20: the photo tour](media/real_runs/20261205/run20_photo_tour_sheet.jpg)
+
+*Run 20's photo tour. User's labels: every piece vinyl except C12 (bottom right of the second-to-last row: orange
+items behind glass). C8: not found in its photo (dashed ring), rejected.*
+
+![Run 20: map](media/real_runs/20261205/run20_map.png)

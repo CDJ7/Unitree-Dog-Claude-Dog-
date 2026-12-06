@@ -1,0 +1,278 @@
+{
+ "reconstruction": {
+  "attack": {
+   "name": "attack",
+   "xy": [
+    0.3532060394244868,
+    -0.6944464959318263
+   ],
+   "confidence": 1.0,
+   "why": "Standing at the heaviest raised spatter (8 units on 1 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it."
+  },
+  "finals": [
+   {
+    "name": "collapsed near the attack",
+    "xy": [
+     -0.8933397812575237,
+     -0.4904257723901827
+    ],
+    "confidence": 0.6,
+    "why": "Largest floor staining within 1.5 m of the attack spot (7 units, 1.3 m from it)."
+   }
+  ],
+  "trail": [
+   [
+    -0.8933397812575237,
+    -0.4904257723901827
+   ]
+  ],
+  "evidence": {
+   "spatter": [
+    "S1"
+   ],
+   "fallout": [
+    "S2"
+   ],
+   "final_near": [
+    "S3"
+   ],
+   "trail": [
+    "S3"
+   ]
+  },
+  "weapons": [],
+  "summary": [
+   "Likely attack spot: (0.35, -0.69) m, confidence 100%. Standing at the heaviest raised spatter (8 units on 1 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it.",
+   "Most likely final location (collapsed near the attack): (-0.89, -0.49) m, confidence 60%. Largest floor staining within 1.5 m of the attack spot (7 units, 1.3 m from it).",
+   "Trail of 1 floor stain groups leading 1.3 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way)."
+  ]
+ },
+ "verification": {
+  "confirmed": 4,
+  "probable": 0,
+  "unconfirmed": 1,
+  "rejected": 19
+ },
+ "windows": {
+  "window_detections": 0,
+  "window_cells": 0,
+  "wall_cells": 10188,
+  "segments": []
+ },
+ "navigation": {
+  "sim_time_s": 477.5,
+  "wall_time_s": null,
+  "path_length_m": 31.47,
+  "known_free_m2": 43.01,
+  "camera_coverage": {
+   "surfaces": 0.325,
+   "floor": 0.405
+  },
+  "n_collisions": 0,
+  "safety_stops": 13
+ },
+ "ended_in_phase": "done",
+ "minutes": 8.0,
+ "camera": {
+  "frames": 730,
+  "frames_missed": 0,
+  "detection_errors": 0,
+  "detect_ms_median": 28.0
+ },
+ "decisions": [
+  {
+   "t": 8.9,
+   "kind": "frontier",
+   "n_options": 13,
+   "goal": [
+    -1.27,
+    0.15
+   ],
+   "dist": 1.41,
+   "reached": true
+  },
+  {
+   "t": 15.7,
+   "kind": "frontier",
+   "n_options": 14,
+   "goal": [
+    1.93,
+    1.3
+   ],
+   "dist": 3.5,
+   "reached": true
+  },
+  {
+   "t": 28.8,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    -4.07,
+    0.9
+   ],
+   "dist": 8.42,
+   "reached": false
+  },
+  {
+   "t": 36.8,
+   "kind": "frontier",
+   "n_options": 8,
+   "goal": [
+    -3.32,
+    -1.65
+   ],
+   "dist": 7.14,
+   "reached": false
+  },
+  {
+   "t": 38.4,
+   "kind": "check",
+   "n_options": 6,
+   "goal": [
+    -1.52,
+    -0.15
+   ],
+   "dist": 1.56,
+   "reached": true
+  },
+  {
+   "t": 50.1,
+   "kind": "check",
+   "n_options": 5,
+   "goal": [
+    -1.52,
+    0.1
+   ],
+   "dist": 0.21,
+   "reached": true
+  },
+  {
+   "t": 56.8,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -2.37,
+    -0.5
+   ],
+   "dist": 1.22,
+   "reached": true
+  },
+  {
+   "t": 62.0,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -2.87,
+    -0.5
+   ],
+   "dist": 0.73,
+   "reached": true
+  },
+  {
+   "t": 69.6,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -0.87,
+    0.5
+   ],
+   "dist": 2.17,
+   "reached": true
+  },
+  {
+   "t": 85.6,
+   "kind": "check",
+   "n_options": 5,
+   "goal": [
+    -0.67,
+    0.1
+   ],
+   "dist": 0.62,
+   "reached": true
+  },
+  {
+   "t": 88.4,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    2.13,
+    0.5
+   ],
+   "dist": 3.0,
+   "reached": true
+  },
+  {
+   "t": 104.4,
+   "kind": "frontier",
+   "n_options": 7,
+   "goal": [
+    4.33,
+    -0.15
+   ],
+   "dist": 5.32,
+   "reached": true
+  },
+  {
+   "t": 116.0,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    0.63,
+    1.0
+   ],
+   "dist": 5.02,
+   "reached": false
+  },
+  {
+   "t": 131.0,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    3.13,
+    0.5
+   ],
+   "dist": 2.08,
+   "reached": false
+  },
+  {
+   "t": 162.7,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    1.63,
+    0.5
+   ],
+   "dist": 3.81,
+   "reached": false
+  },
+  {
+   "t": 197.6,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    1.13,
+    0.5
+   ],
+   "dist": 4.31,
+   "reached": false
+  },
+  {
+   "t": 231.3,
+   "kind": "view",
+   "n_options": 3,
+   "goal": [
+    1.13,
+    1.0
+   ],
+   "dist": 4.05,
+   "reached": true
+  },
+  {
+   "t": 262.5,
+   "kind": "stop",
+   "n_options": 1,
+   "goal": null,
+   "dist": 0.0
+  }
+ ]
+}

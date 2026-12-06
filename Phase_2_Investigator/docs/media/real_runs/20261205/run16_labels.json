@@ -1,0 +1,79 @@
+{
+ "C3": {
+  "vinyl": false,
+  "verdict": "confirmed",
+  "surface": "wall",
+  "xyz": [
+   -1.875,
+   1.045,
+   0.118
+  ],
+  "photo": "photo_tour/C3.jpg"
+ },
+ "C6": {
+  "vinyl": false,
+  "verdict": "unconfirmed",
+  "surface": "floor",
+  "xyz": [
+   -1.555,
+   1.119,
+   0.072
+  ],
+  "photo": "photo_tour/C6.jpg"
+ },
+ "C4": {
+  "vinyl": true,
+  "verdict": "confirmed",
+  "surface": "floor",
+  "xyz": [
+   -2.133,
+   -0.845,
+   0.039
+  ],
+  "photo": "photo_tour/C4.jpg"
+ },
+ "C5": {
+  "vinyl": true,
+  "verdict": "confirmed",
+  "surface": "wall",
+  "xyz": [
+   -1.963,
+   -1.311,
+   0.358
+  ],
+  "photo": "photo_tour/C5.jpg"
+ },
+ "C2": {
+  "vinyl": true,
+  "verdict": "confirmed",
+  "surface": "floor",
+  "xyz": [
+   -0.861,
+   -0.603,
+   0.001
+  ],
+  "photo": "photo_tour/C2.jpg"
+ },
+ "C1": {
+  "vinyl": true,
+  "verdict": "confirmed",
+  "surface": "floor",
+  "xyz": [
+   0.746,
+   -0.713,
+   0.078
+  ],
+  "photo": "photo_tour/C1.jpg"
+ },
+ "C0": {
+  "vinyl": true,
+  "verdict": "confirmed",
+  "surface": "wall",
+  "xyz": [
+   0.684,
+   -1.105,
+   0.35
+  ],
+  "photo": "photo_tour/C0.jpg"
+ }
+}
