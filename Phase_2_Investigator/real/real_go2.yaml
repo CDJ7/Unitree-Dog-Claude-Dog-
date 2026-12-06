@@ -66,6 +66,10 @@ verify:                        # analysis/verify.py
   mark: {area: 9.0, area_tol: 2.2, hue_lo: -8, hue_hi: 6, hue_soft: 2.0, sat_lo: 35, sat_hi: 85}
   similar_min: 0.40           # far-off vinyl looks faded and thin (~0.45-0.65 at 2.5 m, run 20261202_173439): the revisit decides
   reject_below: 0.35
+  # Orange is not vinyl (2026-12-05, user's labels on runs 8, 9, 10, 15, 16): every vinyl piece's median hue was
+  # -1..4; the orange part on the floor rail (run 16 C3, C6) and run 15's C10 were 5-7. Run 1's C1 (the rail
+  # part, hue 4) is not caught: the margin is one hue step.
+  max_hue: 4.5
 
 mission:                       # single decision loop (navigation/mission_policy.py)
   # stop rule (2026-12-03): the policy may stop only once the camera has seen this much of the floor / walls (or

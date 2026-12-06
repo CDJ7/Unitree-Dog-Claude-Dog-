@@ -56,6 +56,7 @@ class VerifyConfig:
     mark: dict | None = None
     similar_min: float = 0.55          # revisit / call "probable" only candidates at least this similar
     reject_below: float = 0.35         # less similar than this: not a mark (rejected without a revisit)
+    max_hue: float | None = None       # a candidate whose median hue is above this is orange, not a mark: rejected
 
 
 @dataclass
@@ -522,6 +523,10 @@ def view_distance(nav, xyz):
 def decide(cand, cfg=None):
     cfg = cfg or VerifyConfig()
     r = cand.revisit
+    if cfg.max_hue is not None and cand.hue is not None and cand.hue > cfg.max_hue:
+        cand.verdict = "rejected"
+        cand.reason = f"orange, not red vinyl (median hue {cand.hue:.1f} > {cfg.max_hue:g})"
+        return cand
     if cand.passive.startswith("not a mark"):
         cand.verdict, cand.reason = "rejected", cand.passive
         return cand

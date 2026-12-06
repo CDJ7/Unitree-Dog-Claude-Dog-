@@ -53,6 +53,22 @@ The labels were set by the user in the review window at the end of the run (`run
 The user also sent the dog to C2 twice from the window ("Go to it"); neither new photo found the piece
 (`run9_photos/C2_goto1.jpg`, `C2_goto2.jpg`).
 
+## Run 16: `outputs/real_mission/20261205_215329`
+
+Settings: the same as run 15. Labels set by the user in the review window (`run16_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | wall | found | **vinyl** |
+| C1 | confirmed | floor | found | **vinyl** |
+| C2 | confirmed | floor | found | **vinyl** |
+| C4 | confirmed | floor | found | **vinyl** |
+| C5 | confirmed | wall | found | **vinyl** |
+| C3 | confirmed | wall | found | not vinyl (the orange part on the floor rail) |
+| C6 | confirmed (unconfirmed before its tour photo) | floor | found | not vinyl (the same rail part) |
+
+The user sent the dog to C2 once from the window (`run16_photos/C2_goto1.jpg`).
+
 ## Run 15: `outputs/real_mission/20261205_213803`
 
 Settings: `scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420` with the defaults of that day's last commit:

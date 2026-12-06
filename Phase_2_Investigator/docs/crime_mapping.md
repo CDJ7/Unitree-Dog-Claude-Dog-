@@ -406,3 +406,26 @@ Results (`run15_*` in [`media/real_runs/20261205/`](media/real_runs/20261205/lab
 *Run 15's photo tour: every confirmed piece, found in its photo (yellow ring). The user labelled all 7 vinyl.*
 
 ![Run 15: map](media/real_runs/20261205/run15_map.png)
+
+### Run 16: the same settings again, and orange is not vinyl (2026-12-05)
+
+Run 16 repeated run 15 (same command, the dog walked back to the middle by run 15). Results (`run16_*`):
+
+* The search ended at 182.2 s with no stuck events: 26 candidates from 486 sightings.
+* The photo tour took 116.7 s: 7 pieces photographed from 1.19-1.42 m, all 7 found in their photos (0.12-0.55 m
+  from where the map put them); C6 went from unconfirmed to confirmed on its photo. 7 confirmed in all.
+* **The user labelled 5 of the 7 as vinyl** (C0, C1, C2, C4, C5). **C3 and C6 are not vinyl:** both are the red-orange
+  part lying on the floor rail across the aisle (the same object as run 1's false C1). The close photo cannot
+  reject it: the detector finds that part in the photo too.
+* The whole run took 9.9 min; the dog walked back to within 0.16 m of its start.
+
+**Fix: orange is not vinyl** (`verify.max_hue: 4.5` in `real/real_go2.yaml`, `analysis/verify.decide`). On every
+labelled real run (8, 9, 10, 15, 16), each vinyl piece's median hue was -1 to 4; run 16's C3 (6) and C6 (5) and
+run 15's C10 (7) were above. A candidate with a median hue above 4.5 is now rejected before anything else.
+Applied to runs 15 and 16 it rejects C3, C6 and C10 and keeps every piece the user labelled vinyl. Limits: the
+margin is one hue step (run 8's C7, vinyl, had hue 4.0; run 1's false C1, the rail part, also 4.0), and colour does
+not catch run 9's false pieces (hue 0-3).
+
+![Run 16: the photo tour](media/real_runs/20261205/run16_photo_tour_sheet.jpg)
+
+*Run 16's photo tour. User's labels: C0, C1, C2, C4 and C5 vinyl; C3 and C6 (the orange part on the floor rail) not.*
