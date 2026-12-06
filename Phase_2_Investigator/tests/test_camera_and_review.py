@@ -75,3 +75,20 @@ def test_review_items_tour_first_then_other_candidates(tmp_path):
     items = load_items(tmp_path)
     assert [i[0] for i in items] == ["C1", "C0"]
     assert items[0][1]["verdict"] == "confirmed" and items[0][1]["found"]
+
+
+def test_review_map_marks_pieces_and_dog():
+    from analysis.review_gui import render_map
+    free = np.zeros((100, 100), bool)
+    free[20:80, 20:80] = True
+    occ = np.zeros_like(free)
+    occ[19, 19:81] = True
+    m = {"free": free, "occupied": occ, "origin": np.array([0.0, 0.0]), "res": 0.05,
+         "path": np.array([[1.5, 1.5], [3.0, 3.0]]), "dog": (3.0, 3.0, 0.0)}
+    items = [("C0", {"xyz": [2.0, 2.0, 0.0]}, None), ("C1", {"xyz": [3.5, 2.0, 0.3]}, None)]
+    img, to_px = render_map(m, items, {"C0": {"vinyl": True}, "C1": {"vinyl": False}}, sel=0, size=300)
+    assert img.shape == (300, 300, 3)
+    u, v = to_px((2.0, 2.0))
+    assert tuple(img[v, u]) == (30, 170, 30)                    # C0: green, labelled vinyl
+    u, v = to_px((3.5, 2.0))
+    assert tuple(img[v, u]) == (220, 40, 40)                    # C1: red, not vinyl

@@ -1,0 +1,223 @@
+{
+ "reconstruction": {
+  "attack": {
+   "name": "attack",
+   "xy": [
+    -2.3135942727046537,
+    -0.37228495624509034
+   ],
+   "confidence": 1.0,
+   "why": "Standing at the heaviest raised spatter (16 units on 1 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it."
+  },
+  "finals": [
+   {
+    "name": "collapsed near the attack",
+    "xy": [
+     -3.252609125013764,
+     0.7151013710911739
+    ],
+    "confidence": 0.6,
+    "why": "Largest floor staining within 1.5 m of the attack spot (7 units, 1.4 m from it)."
+   },
+   {
+    "name": "moved along the trail",
+    "xy": [
+     -2.8804074236052837,
+     1.389230107277012
+    ],
+    "confidence": 0.4,
+    "why": "End of a 2-group floor trail 1.9 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead)."
+   }
+  ],
+  "trail": [
+   [
+    -3.252609125013764,
+    0.7151013710911738
+   ],
+   [
+    -2.8804074236052837,
+    1.389230107277012
+   ]
+  ],
+  "evidence": {
+   "spatter": [
+    "S1"
+   ],
+   "fallout": [
+    "S0"
+   ],
+   "final_near": [
+    "S4"
+   ],
+   "trail": [
+    "S4",
+    "S2"
+   ]
+  },
+  "weapons": [
+   [
+    "O44",
+    "bottle",
+    1.39
+   ]
+  ],
+  "summary": [
+   "Likely attack spot: (-2.31, -0.37) m, confidence 100%. Standing at the heaviest raised spatter (16 units on 1 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it.",
+   "Most likely final location (collapsed near the attack): (-3.25, 0.72) m, confidence 60%. Largest floor staining within 1.5 m of the attack spot (7 units, 1.4 m from it).",
+   "Alternative final location (moved along the trail): (-2.88, 1.39) m, confidence 40%. End of a 2-group floor trail 1.9 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead).",
+   "Trail of 2 floor stain groups leading 1.9 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way).",
+   "Possible weapon: bottle (O44), 1.4 m from the path."
+  ]
+ },
+ "verification": {
+  "confirmed": 4,
+  "probable": 1,
+  "unconfirmed": 1,
+  "rejected": 10
+ },
+ "windows": {
+  "window_detections": 0,
+  "window_cells": 0,
+  "wall_cells": 16953,
+  "segments": []
+ },
+ "navigation": {
+  "sim_time_s": 336.0,
+  "wall_time_s": null,
+  "path_length_m": 21.29,
+  "known_free_m2": 24.13,
+  "camera_coverage": {
+   "surfaces": 0.371,
+   "floor": 0.391
+  },
+  "n_collisions": 0,
+  "safety_stops": 0
+ },
+ "ended_in_phase": "done",
+ "minutes": 5.6,
+ "camera": {
+  "frames": 455,
+  "frames_missed": 0,
+  "detection_errors": 0,
+  "detect_ms_median": 27.1
+ },
+ "decisions": [
+  {
+   "t": 8.9,
+   "kind": "frontier",
+   "n_options": 7,
+   "goal": [
+    -0.57,
+    0.9
+   ],
+   "dist": 1.54,
+   "reached": true
+  },
+  {
+   "t": 15.1,
+   "kind": "frontier",
+   "n_options": 5,
+   "goal": [
+    0.88,
+    0.15
+   ],
+   "dist": 2.06,
+   "reached": true
+  },
+  {
+   "t": 21.1,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    0.53,
+    -0.6
+   ],
+   "dist": 0.99,
+   "reached": true
+  },
+  {
+   "t": 25.2,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.47,
+    -0.1
+   ],
+   "dist": 2.22,
+   "reached": true
+  },
+  {
+   "t": 39.8,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.47,
+    0.4
+   ],
+   "dist": 0.69,
+   "reached": true
+  },
+  {
+   "t": 47.8,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -0.97,
+    0.4
+   ],
+   "dist": 0.58,
+   "reached": true
+  },
+  {
+   "t": 57.6,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    0.53,
+    -1.1
+   ],
+   "dist": 2.37,
+   "reached": true
+  },
+  {
+   "t": 71.4,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.47,
+    0.9
+   ],
+   "dist": 2.67,
+   "reached": true
+  },
+  {
+   "t": 89.9,
+   "kind": "check",
+   "n_options": 3,
+   "goal": [
+    -1.92,
+    0.9
+   ],
+   "dist": 0.63,
+   "reached": true
+  },
+  {
+   "t": 98.0,
+   "kind": "check",
+   "n_options": 2,
+   "goal": [
+    -1.77,
+    0.8
+   ],
+   "dist": 0.0,
+   "reached": true
+  },
+  {
+   "t": 104.9,
+   "kind": "stop",
+   "n_options": 1,
+   "goal": null,
+   "dist": 0.0
+  }
+ ]
+}

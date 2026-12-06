@@ -1,0 +1,96 @@
+2026-12-05 20:31:55,465 INFO    real_mission: Connecting to 192.168.0.10 ...
+2026-12-05 20:31:58,225 INFO    real_go2: Switching motion mode from mcf to 'normal' (the dog may stand up)
+2026-12-05 20:32:03,241 INFO    main_wifi: Subscribed to rt/utlidar/voxel_map_compressed and rt/utlidar/robot_pose
+2026-12-05 20:32:03,458 INFO    real_mission: LiDAR map: 120079 points. Pose: [-2.0, 0.88, 0.32, -0.29]
+2026-12-05 20:32:04,518 INFO    gpu: Device: cuda (NVIDIA RTX 4000 Ada Generation Laptop GPU, 11.6 GB)
+/home/linux1/go2venv/lib/python3.12/site-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+2026-12-05 20:32:08,292 INFO    poi_detector: YOLO-World weights/yolov8s-worldv2.pt on cuda, 23 classes + structure ['window', 'glass door']
+2026-12-05 20:32:08,309 INFO    real_mission: Built-in obstacle avoidance OFF for the mission (10 cm guard active)
+2026-12-05 20:32:10,009 INFO    real_mission: Explore first: frontiers until the whole room is mapped, then the policy's views / checks
+2026-12-05 20:32:10,009 INFO    real_mission: Camera check on: open floor seen by the camera overrules LiDAR walls in the map
+2026-12-05 20:32:10,009 INFO    real_mission: Mission (one decision loop, policy mission_policy.pt, up to 900 s; SPACE = stop)
+2026-12-05 20:32:10,009 INFO    real_mission: Stop rule: camera must have seen 70% of the floor and 50% of the walls
+2026-12-05 20:32:10,009 INFO    real_mission: Explore-all: no stopping while a reachable frontier is left
+🕒 WebRTC connection        : 🟡 started       (20:31:57)
+🕒 Lidar Decoder            : 🧊 LibVoxelDecoder (20:31:57)
+🕒 Signaling State          : 🟡 have-local-offer (20:31:57)
+🕒 ICE Gathering State      : 🟡 gathering     (20:31:57)
+🕒 ICE Gathering State      : 🟢 complete      (20:31:57)
+🕒 LAN Signaling Method     : 🆕 con_notify (192.168.0.10:9991) (20:31:57)
+🕒 Signaling State          : 🟢 stable        (20:31:58)
+🕒 ICE Connection State     : 🔵 checking      (20:31:58)
+🕒 Peer Connection State    : 🔵 connecting    (20:31:58)
+🕒 ICE Connection State     : 🟢 completed     (20:31:58)
+🕒 Peer Connection State    : 🟢 connected     (20:31:58)
+🕒 Data Channel Verification: ✅ OK            (20:31:58)
+🕒 Robot Connection Mode    : 📡 STA-L         (20:31:59)
+Video channel: on
+🕒 Lidar Decoder            : 🧊 NativeDecoder (20:32:03)
+DisableTrafficSavings: on
+[nav t=  15.7s] decision 1: frontier -> [-0.57, 0.9] (1.5 m)  [f, f, v, v, v, v, c]
+[nav t=  21.9s] decision 2: frontier -> [0.88, 0.15] (2.1 m)  [f, v, v, v, v]
+[nav t=  27.9s] decision 3: view -> [0.53, -0.6] (1.0 m)  [v, v, v, v]
+[nav t=  31.9s] decision 4: view -> [-1.47, -0.1] (2.2 m)  [v, v, v, v]
+[nav t=  46.5s] decision 5: view -> [-1.47, 0.4] (0.7 m)  [v, v, v, v]
+[nav t=  54.6s] decision 6: view -> [-0.97, 0.4] (0.6 m)  [v, v, v, v]
+[nav t=  64.4s] decision 7: view -> [0.53, -1.1] (2.4 m)  [v, v, v, v]
+[nav t=  65.2s] most vinyl-like so far: (-2.4,-0.4) sim 0.94 10 photos; (-1.9,-0.2) sim 0.91 8 photos; (-3.3,0.7) sim 1.0 6 photos; (-1.9,-0.8) sim 0.97 4 photos; (-2.5,2.3) sim 0.6 9 photos
+[nav t=  78.2s] decision 8: view -> [-1.47, 0.9] (2.7 m)  [v, v, v, v]
+[nav t=  96.6s] decision 9: check -> [-1.92, 0.9] (0.6 m) track sim 0.73109243697479 14 photos  [c, c, s]
+[nav t= 104.7s] decision 10: check -> [-1.77, 0.8] (0.0 m) track sim 1.0 4 photos  [c, s]
+[nav t= 111.7s] decision 11: stop  [s]
+[nav t= 111.7s] verification: 16 candidates from 253 sightings: C0 17f/19v, C1 10f/10v, C2 31f/34v, C3 4f/4v, C4 6f/15v, C5 15f/15v, C6 6f/6v, C7 11f/24v, C8 5f/11v, C9 1f/6v, C10 30f/32v, C11 17f/21v
+2026-12-05 20:33:55,009 INFO    real_mission: Photo tour: one photo of every piece found (up to 420 s; SPACE = stop)
+2026-12-05 20:33:55,034 INFO    photo_tour: photo tour: C0 (confirmed, floor) from (-0.58, -0.39)
+[nav t= 125.8s] most vinyl-like so far: (-1.8,0.1) sim 1.0 14 photos; (-2.5,-0.4) sim 0.97 9 photos; (-1.9,-0.2) sim 0.9 9 photos; (-3.2,1.4) sim 0.73 13 photos; (-3.3,0.7) sim 1.0 6 photos
+2026-12-05 20:34:11,428 INFO    photo_tour: photo tour: C0 found (0.27 m from where expected)
+2026-12-05 20:34:11,454 INFO    photo_tour: photo tour: C1 (confirmed, wall) from (-1.08, 0.03)
+2026-12-05 20:34:23,271 INFO    photo_tour: photo tour: C1 found (0.59 m from where expected)
+2026-12-05 20:34:23,296 INFO    photo_tour: photo tour: C3 (unconfirmed, wall) from (-1.44, 0.12)
+2026-12-05 20:34:34,455 INFO    photo_tour: photo tour: C3 found (0.63 m from where expected)
+2026-12-05 20:34:34,483 INFO    photo_tour: photo tour: C5 (confirmed, floor) from (-2.26, 1.56)
+2026-12-05 20:35:04,311 INFO    photo_tour: photo tour: C5 NOT found
+2026-12-05 20:35:04,336 INFO    photo_tour: photo tour: C2 (probable, floor) from (-1.66, 0.94)
+[nav t= 185.9s] most vinyl-like so far: (-1.8,0.1) sim 1.0 22 photos; (-2.2,0.2) sim 0.94 57 photos; (-2.4,-0.4) sim 0.94 10 photos; (-1.7,-0.2) sim 0.85 10 photos; (-3.2,1.4) sim 0.73 13 photos
+2026-12-05 20:35:17,822 INFO    photo_tour: photo tour: C2 found (0.45 m from where expected)
+2026-12-05 20:35:17,851 INFO    photo_tour: photo tour: C4 (confirmed, wall) from (-1.05, 0.40)
+2026-12-05 20:35:47,550 INFO    photo_tour: photo tour: C4 NOT found
+2026-12-05 20:35:47,566 INFO    real_mission: Review window open: label each piece; 'Go to it' walks the dog there (Stop dog / SPACE stops)
+[nav t= 258.4s] most vinyl-like so far: (-1.8,0.1) sim 1.0 22 photos; (-2.1,0.2) sim 0.95 69 photos; (-2.4,-0.4) sim 0.94 10 photos; (-1.7,-0.2) sim 0.85 10 photos; (-3.2,1.4) sim 0.73 13 photos
+2026-12-05 20:36:34,364 INFO    real_mission: Review: walked to C2; photo C2_goto1.jpg (not found)
+2026-12-05 20:36:49,594 INFO    real_mission: Review: walked to C2; photo C2_goto2.jpg (not found)
+[nav t= 325.1s] most vinyl-like so far: (-1.8,0.1) sim 1.0 22 photos; (-2.1,0.2) sim 0.95 72 photos; (-2.4,-0.4) sim 0.94 10 photos; (-1.7,-0.2) sim 0.85 10 photos; (-3.2,1.4) sim 0.73 13 photos
+2026-12-05 20:37:28,435 INFO    real_mission: Review done: vinyl ['C0', 'C1', 'C3']; not vinyl ['C5', 'C2', 'C4'] (labels.json)
+2026-12-05 20:37:28,436 INFO    real_mission: Walking back to the start spot (-2.00, 0.88) (SPACE = stop)
+2026-12-05 20:37:39,111 INFO    real_mission: Back at the start: 0.18 m from it
+2026-12-05 20:37:39,127 INFO    real_mission: Built-in obstacle avoidance back ON
+
+  C0   confirmed   at (-1.85, -0.11) m   17 photos /  19 in view  seen up close and vinyl-like in several photos from different viewpoints (17 photos, similarity 0.93)
+  C1   confirmed   at (-2.31, -0.37) m   10 photos /  10 in view  seen up close and vinyl-like in several photos from different viewpoints (10 photos, similarity 0.9)
+  C2   probable    at (-2.88,  1.39) m   31 photos /  34 in view  strong evidence while exploring (31 frames, 5 viewpoints, hit ratio 0.91); not revisited
+  C3   unconfirmed at (-2.74,  0.15) m    4 photos /   4 in view  weak evidence (4 frames, 2 viewpoints, hit ratio 1.00); not revisited
+  C4   confirmed   at (-1.72, -0.72) m    6 photos /  15 in view  seen up close and vinyl-like in several photos from different viewpoints (6 photos, similarity 0.75)
+  C5   confirmed   at (-3.25,  0.72) m   15 photos /  15 in view  seen up close and vinyl-like in several photos from different viewpoints (15 photos, similarity 0.36)
+  C6   rejected    at (-4.50,  0.98) m    6 photos /   6 in view  not a mark: unlike the vinyl (similarity 0.29; size 6, hue 3)
+  C7   rejected    at (-0.14, -1.46) m   11 photos /  24 in view  not a mark: unlike the vinyl (similarity 0.19; size 31, hue 8)
+  C8   rejected    at ( 1.40,  0.59) m    5 photos /  11 in view  not a mark: unlike the vinyl (similarity 0.24; size 14, hue 8)
+  C9   rejected    at (-0.57, -0.96) m    1 photos /   6 in view  not a mark: unlike the vinyl (similarity 0.08; size 2, hue 11)
+  C10  rejected    at (-2.28,  2.34) m   30 photos /  32 in view  not a mark: unlike the vinyl (similarity 0.00; size 15, hue -2)
+  C11  rejected    at ( 1.68, -2.06) m   17 photos /  21 in view  not a mark: unlike the vinyl (similarity 0.00; size 456, hue 1)
+  C12  rejected    at (-3.42,  2.03) m   22 photos /  28 in view  not a mark: unlike the vinyl (similarity 0.00; size 5, hue 10)
+  C13  rejected    at (-1.61,  2.14) m   17 photos /  35 in view  not a mark: unlike the vinyl (similarity 0.00; size 2, hue 0)
+  C14  rejected    at (-3.28,  2.56) m   11 photos /  25 in view  not a mark: unlike the vinyl (similarity 0.00; size 9, hue 6)
+  C15  rejected    at (-1.01,  1.97) m    3 photos /  25 in view  not a mark: unlike the vinyl (similarity 0.00; size 1, hue -3)
+Likely attack spot: (-2.31, -0.37) m, confidence 100%. Standing at the heaviest raised spatter (16 units on 1 POI(s), 100% of all raised staining), with 1 fallen-spatter group(s) below it.
+Most likely final location (collapsed near the attack): (-3.25, 0.72) m, confidence 60%. Largest floor staining within 1.5 m of the attack spot (7 units, 1.4 m from it).
+Alternative final location (moved along the trail): (-2.88, 1.39) m, confidence 40%. End of a 2-group floor trail 1.9 m from the attack spot: where the victim went if they walked away bleeding (if it was the attacker with a dripping weapon, this is their exit route instead).
+Trail of 2 floor stain groups leading 1.9 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way).
+Possible weapon: bottle (O44), 1.4 m from the path.
+wrote /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_203155
+  map:    /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_203155/map.png
+  report: /home/linux1/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/outputs/real_mission/20261205_203155/report.html
+🕒 Signaling State          : ⚫ closed        (20:37:39)
+🕒 ICE Connection State     : ⚫ closed        (20:37:39)
+🕒 Peer Connection State    : ⚫ closed        (20:37:39)
+🕒 WebRTC connection        : 🔴 disconnected  (20:37:39)

@@ -8,6 +8,10 @@ Pieces listed: the photo tour's (photo_tour/photo_tour.json), then any other con
 candidate (verification.json) with its best photo from the mission (evidence/<id>/). Labels are written to
 <run>/labels.json at every click: {"C0": {"vinyl": true, "verdict": ..., "xyz": [...], "photo": ...}, ...}.
 
+The map panel (left) shows the run's map (live while the dog is connected): open floor white, walls black, the path,
+every piece coloured by its label (green vinyl, red not, orange not labelled), the selected piece ringed in yellow and
+the dog in blue. Click a piece on the map to select it.
+
 Keys: y = vinyl, n = not vinyl, g = go to it, up / down = previous / next piece.
 While the dog walks the window stays live: "Stop dog" ends the move (so do SPACE in the terminal and the remote).
 """
@@ -44,6 +48,76 @@ def load_items(out):
     return items
 
 
+def load_map(out):
+    """The run's saved map as a map source (map_grid.npz: written when the run ends), or None."""
+    f = Path(out) / "map_grid.npz"
+    if not f.exists():
+        return None
+    z = np.load(f)
+    m = {"free": z["free"], "occupied": z["occupied"], "origin": z["origin"], "res": float(z["res"]),
+         "path": z["path"][:, :2] if "path" in z and len(z["path"]) else None, "dog": None}
+    return lambda: m
+
+
+def render_map(m, items, labels, sel, size=380):
+    """RGB image of the map (white free, black occupied, grey unknown), the path, the pieces (green: vinyl,
+    red: not vinyl, orange: not labelled; the selected one ringed in yellow) and the dog. Returns (img, to_px)."""
+    import cv2
+    free, occ, org, res = m["free"], m["occupied"], np.asarray(m["origin"], float), m["res"]
+    pts = [np.asarray(i[1].get("xyz") or [0, 0])[:2] for i in items]
+    if m.get("path") is not None:
+        pts += list(np.asarray(m["path"])[:, :2])
+    if m.get("dog") is not None:
+        pts.append(np.asarray(m["dog"])[:2])
+    if not pts:                                   # no path and no pieces: the open floor
+        known = np.argwhere(free)
+        if not len(known):
+            return np.full((size, size, 3), 200, np.uint8), lambda xy: (0, 0)
+        pts = [org + known.min(0)[::-1] * res, org + (known.max(0)[::-1] + 1) * res]
+    P = np.array(pts)
+    lo, hi = P.min(0), P.max(0)                   # zoom to the dog's path and the pieces
+    lo, hi = lo - 1.5, hi + 1.5
+    span = float(max(hi - lo))
+    k = size / span                                              # px per metre
+    r0, c0 = np.floor((lo - org) / res).astype(int)[::-1]
+    n = int(np.ceil(span / res))
+    H, W = free.shape
+    img = np.full((n, n, 3), 170, np.uint8)
+    rr, cc = np.mgrid[r0:r0 + n, c0:c0 + n]
+    ok = (rr >= 0) & (rr < H) & (cc >= 0) & (cc < W)
+    sub_free = np.zeros((n, n), bool)
+    sub_occ = np.zeros((n, n), bool)
+    sub_free[ok] = free[rr[ok], cc[ok]]
+    sub_occ[ok] = occ[rr[ok], cc[ok]]
+    img[sub_free] = 255
+    img[sub_occ] = 0
+    img = cv2.resize(img[::-1], (size, size), interpolation=cv2.INTER_NEAREST)
+
+    def to_px(xy):
+        return int((xy[0] - lo[0]) * k), int(size - (xy[1] - lo[1]) * k)
+    if m.get("path") is not None and len(m["path"]) > 1:
+        cv2.polylines(img, [np.array([to_px(p) for p in m["path"]], np.int32)], False, (90, 140, 230), 1, cv2.LINE_AA)
+    for j, (cid, info, _) in enumerate(items):
+        xy = np.asarray(info.get("xyz") or [0, 0])[:2]
+        lab = labels.get(cid, {}).get("vinyl")
+        col = (255, 150, 0) if lab is None else ((30, 170, 30) if lab else (220, 40, 40))
+        p = to_px(xy)
+        if j == sel:
+            cv2.circle(img, p, 11, (255, 220, 0), 3, cv2.LINE_AA)
+        cv2.circle(img, p, 5, col, -1, cv2.LINE_AA)
+        for col_t, th in (((255, 255, 255), 3), ((20, 20, 20), 1)):        # outlined: readable on black walls
+            cv2.putText(img, cid, (p[0] + 7, p[1] - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.45, col_t, th, cv2.LINE_AA)
+    if m.get("dog") is not None:
+        x, y, yaw = m["dog"]
+        p = to_px((x, y))
+        cv2.circle(img, p, 6, (0, 90, 255), -1, cv2.LINE_AA)
+        cv2.line(img, p, (int(p[0] + 14 * np.cos(yaw)), int(p[1] - 14 * np.sin(yaw))), (0, 90, 255), 2)
+    cv2.rectangle(img, (2, size - 34), (16 + int(k), size - 2), (255, 255, 255), -1)
+    cv2.putText(img, "1 m", (8, size - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (20, 20, 20), 1, cv2.LINE_AA)
+    cv2.line(img, (8, size - 24), (8 + int(k), size - 24), (20, 20, 20), 2)
+    return img, to_px
+
+
 def best_photo(out, cid):
     """A mission photo of the candidate: its evidence folder's middle image, or None."""
     d = Path(out) / "evidence" / cid
@@ -52,13 +126,17 @@ def best_photo(out, cid):
 
 
 class ReviewGUI:
-    def __init__(self, out_dir, goto=None, home=None, halt=None):
+    def __init__(self, out_dir, goto=None, home=None, halt=None, map_source=None):
         """goto(cid, info) -> new photo path or None (the dog walks there); home() -> walks back; halt() stops the
-        dog (called after every move, however it ended: done, Stop dog, SPACE / remote, or an error). Optional."""
+        dog (called after every move, however it ended: done, Stop dog, SPACE / remote, or an error).
+        map_source() -> {"free", "occupied", "origin", "res", "path", "dog": (x, y, yaw) or None}: the live map
+        (default: the run's map_grid.npz). All optional."""
         import tkinter as tk
         self.out = Path(out_dir)
         self.items = load_items(self.out)
         self.goto, self.home, self.halt = goto, home, halt
+        self.map_source = map_source or load_map(out_dir)
+        self._map_t = 0.0
         self.stop_flag = False
         self.busy = False
         lf = self.out / "labels.json"
@@ -70,8 +148,14 @@ class ReviewGUI:
         left = tk.Frame(root)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=6, pady=6)
         tk.Label(left, text="Pieces (y / n / g)", font=("Sans", 11, "bold")).pack(anchor="w")
-        self.lb = tk.Listbox(left, width=34, font=("Monospace", 11), exportselection=False)
-        self.lb.pack(fill=tk.Y, expand=True)
+        self.lb = tk.Listbox(left, width=34, height=12, font=("Monospace", 11), exportselection=False)
+        self.lb.pack(fill=tk.X)
+        tk.Label(left, text="Map (click a piece to select it)", font=("Sans", 11, "bold")).pack(anchor="w",
+                                                                                           pady=(8, 0))
+        self.map_lbl = tk.Label(left, bg="#aaa", width=380, height=380)
+        self.map_lbl.pack()
+        self.map_lbl.bind("<Button-1>", self.map_click)
+        tk.Label(left, text="green vinyl, red not, orange not labelled; blue: dog", fg="#555").pack(anchor="w")
         self.lb.bind("<<ListboxSelect>>", lambda e: self.select(self.lb.curselection()[0])
                      if self.lb.curselection() else None)
         right = tk.Frame(root)
@@ -146,6 +230,29 @@ class ReviewGUI:
             bits.append(info["reason"])
         self.info.config(text="   |   ".join(bits))
         self.refresh_list()
+        self.draw_map()
+
+    def draw_map(self):
+        from PIL import Image, ImageTk
+        if self.map_source is None:
+            self.map_lbl.config(text="no map", image="")
+            return
+        try:
+            img, self._to_px = render_map(self.map_source(), self.items, self.labels, self.k)
+        except Exception as e:                              # noqa: BLE001  the photos still work
+            self.map_lbl.config(text=f"map failed: {e}", image="")
+            return
+        self._tk_map = ImageTk.PhotoImage(Image.fromarray(img))
+        self.map_lbl.config(image=self._tk_map, width=img.shape[1], height=img.shape[0])
+
+    def map_click(self, ev):
+        if not self.items or getattr(self, "_to_px", None) is None:
+            return
+        d = [np.hypot(*(np.array(self._to_px(np.asarray(i[1].get("xyz") or [0, 0])[:2])) - (ev.x, ev.y)))
+             for i in self.items]
+        j = int(np.argmin(d))
+        if d[j] < 20:
+            self.select(j)
 
     def show(self, photo):
         import cv2
@@ -170,7 +277,7 @@ class ReviewGUI:
                             "xyz": info.get("xyz"), "photo": None if photo is None else str(Path(photo).relative_to(
                                 self.out)) if str(photo).startswith(str(self.out)) else str(photo)}
         json.dump(self.labels, open(self.out / "labels.json", "w"), indent=1)
-        self.select(min(self.k + 1, len(self.items) - 1))
+        self.select(min(self.k + 1, len(self.items) - 1))      # (redraws the map with the new colour)
 
     def _run(self, what, fn):
         if self.busy:
@@ -212,8 +319,13 @@ class ReviewGUI:
         self.stop_flag = True
 
     def tick(self, _nav=None):
-        """Navigator on_tick hook while the window is open: keep it live, honour Stop dog."""
+        """Navigator on_tick hook while the window is open: keep it live (the map follows the dog once a second),
+        honour Stop dog."""
         try:
+            import time
+            if time.monotonic() - self._map_t > 1.0:
+                self._map_t = time.monotonic()
+                self.draw_map()
             self.root.update()
         except Exception:                                   # noqa: BLE001  window closed
             pass

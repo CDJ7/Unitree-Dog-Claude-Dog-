@@ -330,3 +330,45 @@ the long cabinet's side, 22-42 cm up. C1, C3 and C5 are on the floor.*
 * **The box follows the odometry axes**, not the dog's heading at the start. In run 2 the dog faced 78 deg off
   them, so the box's 10 m side ran along the room's 12 m length.
 * The crime-path reconstruction on the report treats the vinyl as spatter. It has no meaning in these runs.
+
+### Run 9: whole room, camera check, photo tour and review window (2026-12-05)
+
+Runs 3-8 tried to reach the far side of the room (a wall sweep, a fixed box); none did, and they are not reported
+here. Run 9 used the new defaults of `scripts/real_mission.py`:
+
+* **Explore first** (`ExploreFirstPolicy`): while any frontier is reachable, only frontiers are chosen (in the
+  distilled policy's order); checks wait for the photo tour. No box: the map is 30 x 30 m around the start.
+* **Camera check on the LiDAR map** (`mapping/camera_freespace.py`): in each camera frame, the floor is followed up
+  every image column to where it ends. Cells seen as open floor 3 or more times overrule LiDAR walls in the planning
+  map; a floor end at a LiDAR wall confirms it. The camera never adds walls, and the 10 cm guard still uses the raw
+  LiDAR.
+* **Photo tour**, planned from the directions each piece was seen from. The detector must find the piece in the
+  photo (after turning 25 deg each way if needed), or the photo is labelled NOT FOUND.
+* **Review window** (`analysis/review_gui.py`): every photo, yes / no labels, and "Go to it" to send the dog back to a
+  piece for a new photo. Then the dog walks back to its start.
+
+Results (files in [`media/real_runs/20261205/`](media/real_runs/20261205/labels.md), `run9_*`):
+
+* The search stopped by itself at 111.7 s (no reachable frontier left); 16 candidates: 4 confirmed, 1 probable,
+  1 unconfirmed, 10 rejected. No stuck events.
+* The photo tour took 112.5 s and photographed 6 pieces from 1.05-1.47 m: 4 found in the photo (0.27-0.63 m from
+  where the map put them), 2 not found.
+* **The user labelled 3 of the 6 as vinyl** (C0 floor, C1 wall, C3 wall) and 3 as not vinyl (C2, C4, C5). Of the 4
+  photos where the piece was found, 3 were labelled vinyl; both NOT FOUND photos were labelled not vinyl.
+* The dog walked back to within 0.18 m of its start.
+* The room was still not fully covered: the search ended inside the dog's own section of the lab, closed in by
+  cabinets on the map. The camera check did not open a way out.
+
+![Run 9: the photo tour](media/real_runs/20261205/run9_photo_tour_sheet.jpg)
+
+*Run 9's photo tour. Yellow ring: the detector found the piece in the photo. Red dashed ring: where the map put it,
+not found in the photo. User's labels: C0, C1 and C3 vinyl; C2, C4 and C5 not vinyl.*
+
+![Run 9: map](media/real_runs/20261205/run9_map.png)
+
+![Run 9 in the review window](media/real_runs/20261205/run9_review_window.png)
+
+*The review window on run 9 (`python scripts/review_gui.py outputs/real_mission/20261205_203155`, without the dog).
+Left: the pieces with the user's labels, and the map (pieces green = vinyl, red = not; the selected piece ringed;
+the dog's path in blue; live dog position when connected). Right: the selected piece's tour photo. With the dog
+connected, "Go to it" walks it to the piece for a new photo.*

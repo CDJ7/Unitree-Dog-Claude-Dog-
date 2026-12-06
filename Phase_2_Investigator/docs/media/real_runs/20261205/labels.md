@@ -32,3 +32,27 @@ stopped by itself at 104 s.
 - s137, s140 and s142 are three photos in C0's track. They show the orange terminal blocks in an electrical cabinet,
   not vinyl. C0's other photos show a wall piece.
 - No false confirmations.
+
+## Run 9: `outputs/real_mission/20261205_203155`
+
+Settings: the new defaults (`scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420`): whole room (30 x 30 m map,
+no box), explore first, camera check on the map, photo tour, review window, walk back to the start.
+
+The labels were set by the user in the review window at the end of the run (`run9_labels.json`, written by
+`analysis/review_gui.py`; the window shows the photo tour's photos):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | floor | found | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C3 | unconfirmed | wall | found | **vinyl** |
+| C2 | probable | floor | found | not vinyl |
+| C4 | confirmed | wall | not found | not vinyl |
+| C5 | confirmed | floor | not found | not vinyl |
+
+The user also sent the dog to C2 twice from the window ("Go to it"); neither new photo found the piece
+(`run9_photos/C2_goto1.jpg`, `C2_goto2.jpg`).
+
+## Run 8 (`outputs/real_mission/20261205_194835`), labels given in the chat
+
+User: "Yes C7, C4 and C0 are all the vinyl (blood)." These were the three pieces found in run 8's photo tour.

@@ -116,7 +116,13 @@ def review_window(nav, det, vcfg, cands, out, home_xy, home_yaw):
     def halt():
         nav.vel.stop()                           # cancel the last walking command, however the move ended
 
-    gui = ReviewGUI(out, goto=goto, home=home, halt=halt)
+    def live_map():
+        st = nav.sim.state()
+        path = np.array([(x, y) for _, x, y, _ in nav.log.path]) if len(nav.log.path) else None
+        return {"free": nav.grid.free(), "occupied": nav.grid.occupied(), "origin": nav.grid.origin,
+                "res": nav.grid.res, "path": path, "dog": (st.position[0], st.position[1], st.yaw)}
+
+    gui = ReviewGUI(out, goto=goto, home=home, halt=halt, map_source=live_map)
     nav.on_tick.append(gui.tick)
     try:
         labels = gui.run()
