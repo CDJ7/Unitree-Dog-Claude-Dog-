@@ -487,6 +487,7 @@ The whole run took 8.1 min; the dog walked back to within 0.09 m of its start.
 | 17 | 4 | 4 / 0 | 4 | 8.0 | 0.10 m |
 | 18 | 7 | 7 / 0 (tour cut short) | 5 | 7.0 | not reached |
 | 20 | 11 | 10 / 1 (orange items behind glass) | 1 | 8.1 | 0.09 m |
+| 22 | 11 | 11 / 0 | 4 | 12.3 | 0.19 m |
 
 ![Run 20: the photo tour](media/real_runs/20261205/run20_photo_tour_sheet.jpg)
 
@@ -494,3 +495,42 @@ The whole run took 8.1 min; the dog walked back to within 0.09 m of its start.
 items behind glass). C8: not found in its photo (dashed ring), rejected.*
 
 ![Run 20: map](media/real_runs/20261205/run20_map.png)
+
+### Runs 21-22: the camera recorded, and the final run (2026-12-05)
+
+For the last run the dog's front camera is recorded for the whole run (`real/camera_recorder.py`, on by default in
+`scripts/real_mission.py`, `--no-record` to turn off): a background thread writes the newest WebRTC frame to
+`<run>/camera.mp4` 10 times a second, with the run time and the phase in a bar at the top, so the video runs at
+real time whatever the mission loop is doing. `shorten()` makes the smaller H.264 copies for the docs and
+`stills()` pulls frames for the READMEs.
+
+**Run 21** (`20261205_224737`) was stopped by hand after 37 s: the first recorder started an ffmpeg subprocess
+(imageio-ffmpeg) from inside the mission, which hung and wrote no video. The recorder now uses OpenCV's own MPEG-4
+writer inside the process, and the file is closed at exit even after an error.
+
+**Run 22, first try** (`20261205_225103`): the video was recorded (224 s), but the dog got stuck 7 times against
+the thin legs of a step ladder in the north-east corner, which the LiDAR barely sees; it was stopped with the stop
+key at 3.7 min. The user asked for a fresh run 22 from where the dog stood (driven there, not carried).
+
+**Run 22** (`20261205_225554`; files `run22_*`): started at (3.91, 1.44), by the ladder. The search ended at 351.2 s
+with 3 stuck events: **50 candidates from 973 sightings**, 12 confirmed, 2 probable, and **20 rejected by the orange
+rule**. The photo tour (233.8 s) photographed 11 pieces from 1.04-1.85 m: 8 were found (0.06-0.61 m from where the
+map put them), C2, C5 and C12 were not, and C6, C8 and C13 had no reachable spot with a clear view. The close
+photos changed 5 verdicts (C0 and C7 up to confirmed; C2, C5, C12 rejected). **11 confirmed in all, and the user
+labelled all 11 vinyl**; C2, C5 and C12 not vinyl. 1 more stuck event on the tour; the whole run took 12.3 min and
+the dog walked back to within 0.19 m of its start. The camera video: 741 s, 7,411 frames.
+
+The video, a walkthrough by video time, the photo tour through the dog's eyes and the LiDAR maps of every full run:
+[Phase 2 README, section 8.3](../README.md#83-the-final-run-on-video-run-22).
+
+![Run 22: the photo tour](media/real_runs/20261205/run22_photo_tour_sheet.jpg)
+
+![Run 22: LiDAR map](media/real_runs/20261205/run22_lidar_map.png)
+
+### Full runs and test runs
+
+The Phase 2 README separates the **full runs** (1, 2, 3, 8, 9, 10, 15, 16, 17, 18, 20, 22: the search went to the
+end) from the **test runs** (the dry run, runs 4-7, 11-14, 19, 21 and run 22's first try: an error, a carried dog,
+or stuck early), with a summary of each: [section 8.4](../README.md#84-every-full-run-on-the-real-dog),
+[section 8.5](../README.md#85-test-runs). `scripts/media/real_runs_media.py` writes the full runs' numbers to
+`media/real_runs/20261205/full_runs_summary.json`, plus a LiDAR map per run and a chart.

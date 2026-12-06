@@ -9,38 +9,46 @@ that is deployed on the full MuJoCo Go2 (Q3). Write-up, results and reproduction
 [Test2/README.md](Test2/README.md).
 
 
-## Phase 2: crime-scene investigator, now on the real dog
+## Phase 2: crime-scene investigator, on the real dog
 
-[Phase_2_Investigator/](Phase_2_Investigator/README.md):
-- **Simulation (Stage A):** the Go2 searches simulated crime scenes with bloodstain physics.
-- **Real dog (Stage R, in progress):** the Go2 explores the lab on its own, builds a LiDAR map, tags each
-  part with a zone (lab_1, lab_2, open_area, shelves) and walks to the zone you ask for. Terminal-only
-  walkthrough for the Linux laptop: [Phase_2_Investigator/real_robot/README.md](Phase_2_Investigator/real_robot/README.md).
+[Phase_2_Investigator/](Phase_2_Investigator/README.md) takes the crime-scene dog from simulation to the real
+Unitree Go2. The dog is put down in a room it has never seen, maps it with its LiDAR, finds the evidence (red vinyl
+pieces standing in for blood marks, on floors and cabinet sides), checks every piece with a close photo, never
+comes closer than 10 cm to anything, and walks back to where it started.
 
-**Crime-dog mission (red vinyl search, simulator + real Go2 over Wi-Fi):**
-The Go2 maps unknown rooms with its LiDAR, finds the points of interest (red vinyl / tape pieces standing in for
-evidence, on floors and walls), checks them up close and reports where they are, while never coming closer than
-10 cm to anything. It runs on the real dog over Wi-Fi (`Phase_2_Investigator/scripts/real_mission.py`) and in a
-MuJoCo simulator with the same code path.
+![The real Go2's final run through its own camera, 40x speed](Phase_2_Investigator/docs/media/real_runs/20261205/run22_mission_40x.gif)
 
-- **First fully successful real-dog run (run 15, 5 Dec 2026):** in a 12 x 12 m box around its start, the Go2
-  confirmed **7 pieces and all 7 were red vinyl** (4 on cabinet walls, 3 on the floor), **0 false
-  confirmations** (user's labels). The policy made close checks of promising pieces while exploring (4.5 min);
-  a photo tour then photographed every confirmed piece from 1.15-1.42 m and found each one in its photo (74.5 s);
-  the user labelled the photos in the review window and the dog walked back to within 0.26 m of its start
-  (11.1 min in all). Results: [run 15](Phase_2_Investigator/docs/crime_mapping.md#run-15-a-12-x-12-m-box-the-policys-own-checks-close-photos-decide-2026-12-05),
-  files in [`docs/media/real_runs/20261205/`](Phase_2_Investigator/docs/media/real_runs/20261205/labels.md).
+*The real Go2's final run (run 22, 5 Dec 2026) from its own front camera at 40x speed: the search, the photo tour
+of every piece it found, the review window and the walk back. 4x-speed video:
+[run22_camera_4x.mp4](Phase_2_Investigator/docs/media/real_runs/20261205/run22_camera_4x.mp4).*
 
-  ![Run 15: every confirmed piece in its close photo](Phase_2_Investigator/docs/media/real_runs/20261205/run15_photo_tour_sheet.jpg)
+**Results on the real dog** (one lab room, 5 Dec 2026; the user placed the pieces and labelled every photo):
+- **Final run (run 22):** **11 pieces confirmed, all 11 red vinyl, 0 false**, and every piece the user labelled
+  vinyl was confirmed. 50 candidates from 973 sightings, 20 orange things rejected, 12.3 min, back within 0.19 m
+  of its start. The whole run is on video, with a step-by-step walkthrough:
+  [section 8.3](Phase_2_Investigator/README.md#83-the-final-run-on-video-run-22).
+- **First fully successful run (run 15):** 7 confirmed, all 7 vinyl.
+- **All 12 full runs** (and the 13 short test runs, kept separately), with a chart, every run's LiDAR map and what
+  each run changed: [section 8.4](Phase_2_Investigator/README.md#84-every-full-run-on-the-real-dog). From run 15 on
+  (the final settings) 44 of 47 confirmed pieces were vinyl; with the orange rule (runs 17-22), 32 of 33.
 
-- **Mission policy:** one decision loop (explore, look, check a likely piece, or stop) driven by a policy distilled
-  in a whole-mission simulator. 40 % faster than the old explore -> patrol -> revisit mission for the same share
-  of pieces found ([navigation/README.md](Phase_2_Investigator/navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl)).
-- **Multi-room simulator buildings:** an apartment, an office floor and a warehouse, each with red vinyl pieces in
-  every room and red objects that are not vinyl; every run writes a 3-D LiDAR map with the points of interest
-  ([Phase_2_Investigator/README.md](Phase_2_Investigator/README.md#multi-room-buildings-scenarios-6-8)).
-- **Video of a whole mission** (the office floor, 4.5 min, sped up below; full MP4:
-  [buildings_s7_office_mission.mp4](Phase_2_Investigator/docs/media/buildings_s7_office_mission.mp4)):
+  ![Run 22: every piece in its close photo](Phase_2_Investigator/docs/media/real_runs/20261205/run22_photo_tour_sheet.jpg)
+
+**How it works** ([section 8.1](Phase_2_Investigator/README.md#81-how-a-mission-works)): one decision loop
+(explore a frontier, look at unseen floor or wall, check a likely piece up close, or stop) driven by a small
+policy distilled in a whole-mission simulator; a red-vinyl detector on the camera; object tracks; verdict rules,
+including an orange rule; a photo tour where the close photo decides; a review window; and a camera recorder.
+
+**In simulation first** ([section 8.2](Phase_2_Investigator/README.md#82-in-simulation-first)):
+- the mission policy is 40 % faster than the old explore -> patrol -> revisit mission for the same share of
+  pieces found (200 held-out missions);
+- three multi-room buildings (apartment, office floor, warehouse) with red vinyl in every room and red objects that
+  are not vinyl: 19 of 23 pieces confirmed, 0 false, 0 collisions, with a 3-D LiDAR map of each and videos of whole
+  missions:
 
   ![Office mission](Phase_2_Investigator/docs/media/buildings_s7_office_mission.gif)
-- Details, results and limitations: [Phase_2_Investigator/docs/crime_mapping.md](Phase_2_Investigator/docs/crime_mapping.md).
+
+**Also in Phase 2:** a simulated crime scene with bloodstain physics and bloodstain-pattern analysis (Stage A), the
+dog building its own zone map (Stage R), and the full simulated crime-scene search with keep-out and close-ups
+(Stage C). The real-dog commands: [real_robot/README.md](Phase_2_Investigator/real_robot/README.md). Every run in
+detail: [docs/crime_mapping.md](Phase_2_Investigator/docs/crime_mapping.md).

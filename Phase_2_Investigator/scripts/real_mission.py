@@ -174,6 +174,8 @@ def main():
     ap.add_argument("--no-camera-check", dest="camera_check", action="store_false",
                     help="do not let the camera's view of open floor overrule LiDAR walls in the map "
                          "(mapping/camera_freespace.py)")
+    ap.add_argument("--no-record", dest="record", action="store_false",
+                    help="do not record the dog's camera (default: <run>/camera.mp4, real time, 10 fps)")
     ap.add_argument("--no-gui", dest="gui", action="store_false",
                     help="no review window at the end (photos, yes / no labels, go to a piece)")
     ap.add_argument("--no-return", dest="return_home", action="store_false",
@@ -193,7 +195,7 @@ def main():
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)         # background jobs inherit SIGINT as ignored: take it back
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation", "photo_tour",
+    for n in ("real_mission", "main_wifi", "real_go2", "poi_detector", "gpu", "investigation", "photo_tour", "camera_recorder",
               "wall_sweep"):
         logging.getLogger(n).setLevel(logging.INFO)
 
@@ -229,6 +231,14 @@ def main():
     decisions = []
     phase = "start"
     t_start = time.monotonic()
+    camrec = None
+    if a.record:
+        from real.camera_recorder import CameraRecorder
+        camrec = CameraRecorder(link, out / "camera.mp4", label=lambda: phase)   # reads `phase` as it changes
+        camrec.start()
+        import atexit
+        atexit.register(camrec.stop)            # a playable file even if the script ends on an error
+        log.info("Recording the dog's camera to %s", out / "camera.mp4")
     try:
         t0 = time.monotonic()
         while wl.body_points(cfg["lidar"]["max_age_s"]) is None:          # map only arrives while standing
@@ -395,6 +405,8 @@ def main():
             print(f"  {s['kind']}: {s['start']} -> {s['end']} ({s['length_m']} m)")
         print("\n".join(rec.summary()))
         print(f"wrote {out}\n  map:    {out / 'map.png'}\n  report: {out / 'report.html'}")
+    if camrec is not None:
+        camrec.stop()
     link.close()
     return 0
 
