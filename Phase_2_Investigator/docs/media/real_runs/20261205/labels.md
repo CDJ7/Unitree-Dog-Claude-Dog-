@@ -53,6 +53,24 @@ The labels were set by the user in the review window at the end of the run (`run
 The user also sent the dog to C2 twice from the window ("Go to it"); neither new photo found the piece
 (`run9_photos/C2_goto1.jpg`, `C2_goto2.jpg`).
 
+## Run 17: `outputs/real_mission/20261205_220636`
+
+Settings: as run 16, plus the orange rule (`verify.max_hue: 4.5`). Labels set by the user in the review window
+(`run17_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | wall | found | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C2 | confirmed | floor | found | **vinyl** |
+| C3 | confirmed | floor | found | **vinyl** |
+| C6 | rejected (unconfirmed before its tour photo) | floor | not found | not vinyl |
+| C7 | unconfirmed | - | not in the tour | not vinyl |
+
+The user sent the dog to C6 three times and to C2 once from the window (`run17_photos/*_goto*.jpg`). C4 and C5
+were rejected as orange and not shown in the window; their crops (`run17_orange_rejected_C4_C5.jpg`) show the
+orange rail part and an orange object, not vinyl (judged from the photos; not labelled by the user).
+
 ## Run 16: `outputs/real_mission/20261205_215329`
 
 Settings: the same as run 15. Labels set by the user in the review window (`run16_labels.json`):

@@ -429,3 +429,25 @@ not catch run 9's false pieces (hue 0-3).
 ![Run 16: the photo tour](media/real_runs/20261205/run16_photo_tour_sheet.jpg)
 
 *Run 16's photo tour. User's labels: C0, C1, C2, C4 and C5 vinyl; C3 and C6 (the orange part on the floor rail) not.*
+
+### Run 17: the orange rule on the dog (2026-12-05)
+
+Same settings as run 16, plus `verify.max_hue: 4.5`. Results (`run17_*`):
+
+* The search ended at 269.3 s: 24 candidates from 451 sightings. 4 stuck events, all at (3.8, 0.1) near the east
+  end; after the fourth the user drove the dog out with the remote and the run carried on.
+* **The orange rule rejected 8 candidates** (median hue 6.0-12.0), among them C4, 19 of 22 frames (the orange part
+  on the floor rail again, where run 16's C3 and C6 were) and C5 (an orange object under a cabinet):
+  `run17_orange_rejected_C4_C5.jpg`.
+* The photo tour took 74.4 s: the 4 confirmed pieces were found in their photos (1.11-1.23 m away, 0.24-0.43 m off);
+  C6 (unconfirmed) was not found and was rejected.
+* **The user labelled all 4 confirmed pieces as vinyl** (C0, C1, C2, C3) and C6 and C7 (unconfirmed) as not vinyl:
+  no false confirmations. Fewer pieces than runs 15-16 (7 each): the 4 stuck events took about 2 min of the search.
+* The whole run took 8.0 min; the dog walked back to within 0.10 m of its start.
+
+![Run 17: the photo tour](media/real_runs/20261205/run17_photo_tour_sheet.jpg)
+
+![Run 17: candidates rejected as orange](media/real_runs/20261205/run17_orange_rejected_C4_C5.jpg)
+
+*Rejected by the orange rule in run 17: C4 (top, the orange part on the floor rail) and C5 (bottom, an orange
+object under a cabinet). Crops from the run's `evidence/` folders.*
