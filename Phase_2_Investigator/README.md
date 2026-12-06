@@ -13,8 +13,10 @@ The project has three stages:
 
 **Every number in this document is read from a result file that a script in this folder wrote.** The
 file is named next to each table, and the command that produces it is in [section 3](#3-setup-and-reproduction).
-Everything in sections 4–7 runs **in simulation**. The real-dog software is written and tested against the
-simulator, but has **not yet run on the dog** (section 8).
+Everything in sections 4–7 runs **in simulation**. The crime-dog mission (red vinyl search) **has run on the
+real dog**: run 15 (5 Dec 2026) was the first fully successful one, 7 of 7 confirmed pieces red vinyl, 0 false
+([Crime-dog mapping](#real-dog-run-15-the-first-fully-successful-run)). The zone-mapping software of section 8
+is tested against the simulator.
 
 | Document | What it is for |
 |---|---|
@@ -42,7 +44,8 @@ Video: [`sim_r1854_map_building.mp4`](docs/media/stage_r/sim_r1854_map_building.
 | **Stage C** stain detector | CPU only: precision **0.919**, recall **0.973**; 4.8 % of same-red distractors flagged | [section 7.1](#71-stain-detector-c2) |
 | **Stage C** keep-out | Floor stains walked over in scenario 1: **24/84** with keep-out, 56/84 without | [section 7.3](#73-keep-out-c4) |
 | **Stage C** full mission | 0 of 15 distractors flagged, 0 collisions; mechanism right in **5/5** analysed groups; area of origin **0.40–0.68 m** from the truth | [section 7.5](#75-the-full-mission-on-all-five-scenarios) |
-| **Crime-dog mission** (red vinyl) | Distilled mission policy: **2.2 min** vs 3.7 min for explore -> patrol -> revisit, same share of pieces confirmed (200 held-out missions). Three multi-room buildings: **19/23** pieces confirmed (wall pieces 5/7, floor 14/16), 0 false confirmations, 0 collisions, 4.5-10 min | [Crime-dog mapping](#crime-dog-mapping-points-of-interest-and-the-crime-path) |
+| **Crime-dog mission, real Go2** (run 15) | 12 x 12 m box: **7/7** confirmed pieces were red vinyl (user's labels), **0 false**; each found again in its close photo; 11.1 min, back at the start within 0.26 m | [Run 15](#real-dog-run-15-the-first-fully-successful-run) |
+| **Crime-dog mission** (red vinyl, sim) | Distilled mission policy: **2.2 min** vs 3.7 min for explore -> patrol -> revisit, same share of pieces confirmed (200 held-out missions). Three multi-room buildings: **19/23** pieces confirmed (wall pieces 5/7, floor 14/16), 0 false confirmations, 0 collisions, 4.5-10 min | [Crime-dog mapping](#crime-dog-mapping-points-of-interest-and-the-crime-path) |
 
 ---
 
@@ -473,7 +476,7 @@ positives.
 The dog maps an unknown room, avoids objects and floor stains, puts blood-like stains and objects on a map
 of points of interest, and reconstructs the likely crime path (attack spot -> final location) without a body
 or bloodstain-pattern analysis. Stain segmentation (U-Net), YOLO-World and a TD7 local-driving policy run on
-the GPU. The same code runs on the real Go2 over Wi-Fi (`scripts/real_mission.py`, untested on the dog yet).
+the GPU. The same code runs on the real Go2 over Wi-Fi (`scripts/real_mission.py`; real-dog results below).
 Held-out sim test (20 full missions): attack spot within 1 m in 50%, best final location within 1 m in 60%.
 Details, commands, results and limitations: [docs/crime_mapping.md](docs/crime_mapping.md).
 
@@ -487,6 +490,39 @@ with a policy distilled in a whole-mission simulator: on 200 held-out missions i
 3.7 min for explore -> patrol -> revisit and confirms the same share of pieces (58.5 % vs 59.5 %), with fewer
 false confirmations (0.46 vs 0.53 per mission). Method and table: [navigation/README.md](navigation/README.md#mission-policy-one-decision-loop-mission_policypy-rl);
 results file: `docs/media/mission_policy/`.
+
+### Real dog, run 15: the first fully successful run
+
+On 5 Dec 2026 (`docs/media/real_runs/20261205/run15_*`), with the dog started in the middle of its section of
+the lab after a power cycle:
+
+```bash
+python scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420    # Wi-Fi; someone stands by with the remote
+```
+
+* **12 x 12 m box** around the start (`--extent`).
+* **The distilled policy alone:** it mixes close checks of promising pieces into exploring (as in the first real
+  runs, which were the most accurate). Making it explore everything first (`--explore-first`) confirmed pieces
+  from passing glances: 2 of run 9's 4 confirmed pieces were not vinyl.
+* **The close photo decides:** after the search, a photo tour photographs every confirmed piece from a planned
+  spot; found in its photo -> confirmed, not found -> rejected.
+* **Review window** (`analysis/review_gui.py`): every photo, yes / no labels, the map, and "Go to it"; then the
+  dog walks back to its start.
+
+| | Run 15 |
+|---|---|
+| Search | 268.5 s; 37 candidates from 492 sightings: 7 confirmed, 1 unconfirmed, 29 rejected |
+| Photo tour | 74.5 s; all 7 confirmed pieces found in their photos, 1.15-1.42 m away, 0.10-0.34 m from where the map put them |
+| User's labels | **all 7 confirmed pieces are red vinyl** (walls C0, C1, C5, C6; floor C2, C3, C4); the unconfirmed C10 is not |
+| False confirmations | **0** |
+| Stuck | 3 times, all in one corner; the dog backed out each time |
+| Whole run | 11.1 min; back within 0.26 m of the start |
+
+![Run 15: every confirmed piece in its close photo](docs/media/real_runs/20261205/run15_photo_tour_sheet.jpg)
+
+![Run 15: map](docs/media/real_runs/20261205/run15_map.png)
+
+The earlier real runs and what each one changed: [docs/crime_mapping.md](docs/crime_mapping.md#first-real-dog-runs-with-the-single-decision-loop-2026-12-05).
 
 ### Multi-room buildings (scenarios 6-8)
 

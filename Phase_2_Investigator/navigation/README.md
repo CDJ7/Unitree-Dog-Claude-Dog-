@@ -74,7 +74,13 @@ the tuned weights: `heuristic_cem_log.txt`):
 
 Score = 10 x tape confirmed - 8 x false confirmed - 15 x unmapped fraction - 2 x minutes. Choose the policy with
 `--policy` (`heuristic`, a `.json` of tuned weights, or a `.pt`); `--phased` on the real dog runs the old three
-phases. What did not help: a stronger teacher, softer / sharper targets, bigger networks (the teacher's values
+phases.
+
+**On the real dog** (`scripts/real_mission.py`), the distilled policy runs on its own in a 12 x 12 m box, so it
+checks promising pieces up close while it explores; afterwards each confirmed piece's photo-tour photo decides
+its verdict (`photo_tour.tour_verdicts`). Run 15 (5 Dec 2026): 7 confirmed, all 7 red vinyl by the user's
+labels, 0 false, 3 stuck events. Wrapping the policy in `ExploreFirstPolicy` (`--explore-first`) was faster to
+map but confirmed pieces from passing glances (run 9: 2 of 4 confirmed pieces not vinyl). What did not help: a stronger teacher, softer / sharper targets, bigger networks (the teacher's values
 come from 2 rollouts and are noisy; details in `docs/crime_mapping.md`).
 
 ## Where simulation and the real Go2 differ
