@@ -1,0 +1,322 @@
+{
+ "reconstruction": {
+  "attack": {
+   "name": "attack",
+   "xy": [
+    -2.367373857776062,
+    -1.1251167052042061
+   ],
+   "confidence": 0.6855496755414466,
+   "why": "Standing at the heaviest raised spatter (30 units on 1 POI(s), 69% of all raised staining), with 1 fallen-spatter group(s) below it."
+  },
+  "finals": [
+   {
+    "name": "collapsed near the attack",
+    "xy": [
+     -0.9888368155787717,
+     -0.6648162994272182
+    ],
+    "confidence": 0.6,
+    "why": "Largest floor staining within 1.5 m of the attack spot (7 units, 1.5 m from it)."
+   }
+  ],
+  "trail": [
+   [
+    -0.9888368155787716,
+    -0.6648162994272182
+   ]
+  ],
+  "evidence": {
+   "spatter": [
+    "S6"
+   ],
+   "fallout": [
+    "S2"
+   ],
+   "final_near": [
+    "S3"
+   ],
+   "trail": [
+    "S3"
+   ]
+  },
+  "weapons": [],
+  "summary": [
+   "Likely attack spot: (-2.37, -1.13) m, confidence 69%. Standing at the heaviest raised spatter (30 units on 1 POI(s), 69% of all raised staining), with 1 fallen-spatter group(s) below it.",
+   "Most likely final location (collapsed near the attack): (-0.99, -0.66) m, confidence 60%. Largest floor staining within 1.5 m of the attack spot (7 units, 1.5 m from it).",
+   "Trail of 1 floor stain groups leading 1.5 m away from the attack spot (someone bleeding, or a dripping weapon, moved this way)."
+  ]
+ },
+ "verification": {
+  "confirmed": 7,
+  "probable": 0,
+  "unconfirmed": 1,
+  "rejected": 29
+ },
+ "windows": {
+  "window_detections": 0,
+  "window_cells": 0,
+  "wall_cells": 11974,
+  "segments": []
+ },
+ "navigation": {
+  "sim_time_s": 668.1,
+  "wall_time_s": null,
+  "path_length_m": 48.35,
+  "known_free_m2": 50.84,
+  "camera_coverage": {
+   "surfaces": 0.413,
+   "floor": 0.456
+  },
+  "n_collisions": 0,
+  "safety_stops": 0
+ },
+ "ended_in_phase": "done",
+ "minutes": 11.1,
+ "camera": {
+  "frames": 717,
+  "frames_missed": 0,
+  "detection_errors": 0,
+  "detect_ms_median": 27.5
+ },
+ "decisions": [
+  {
+   "t": 8.9,
+   "kind": "frontier",
+   "n_options": 11,
+   "goal": [
+    1.48,
+    0.48
+   ],
+   "dist": 1.71,
+   "reached": true
+  },
+  {
+   "t": 15.4,
+   "kind": "frontier",
+   "n_options": 12,
+   "goal": [
+    2.58,
+    0.78
+   ],
+   "dist": 1.42,
+   "reached": true
+  },
+  {
+   "t": 19.9,
+   "kind": "frontier",
+   "n_options": 13,
+   "goal": [
+    4.38,
+    1.18
+   ],
+   "dist": 2.2,
+   "reached": true
+  },
+  {
+   "t": 26.6,
+   "kind": "check",
+   "n_options": 13,
+   "goal": [
+    -0.97,
+    0.58
+   ],
+   "dist": 5.25,
+   "reached": true
+  },
+  {
+   "t": 46.8,
+   "kind": "check",
+   "n_options": 8,
+   "goal": [
+    -0.42,
+    -0.22
+   ],
+   "dist": 0.75,
+   "reached": true
+  },
+  {
+   "t": 52.0,
+   "kind": "check",
+   "n_options": 7,
+   "goal": [
+    -0.57,
+    -0.12
+   ],
+   "dist": 0.0,
+   "reached": true
+  },
+  {
+   "t": 58.8,
+   "kind": "frontier",
+   "n_options": 6,
+   "goal": [
+    4.28,
+    -1.57
+   ],
+   "dist": 5.79,
+   "reached": true
+  },
+  {
+   "t": 78.3,
+   "kind": "frontier",
+   "n_options": 5,
+   "goal": [
+    5.68,
+    2.03
+   ],
+   "dist": 7.37,
+   "reached": false
+  },
+  {
+   "t": 107.5,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    4.53,
+    2.53
+   ],
+   "dist": 1.77,
+   "reached": true
+  },
+  {
+   "t": 118.3,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    5.03,
+    2.53
+   ],
+   "dist": 0.7,
+   "reached": true
+  },
+  {
+   "t": 127.4,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    4.53,
+    2.03
+   ],
+   "dist": 0.74,
+   "reached": true
+  },
+  {
+   "t": 135.8,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    3.53,
+    2.53
+   ],
+   "dist": 1.87,
+   "reached": true
+  },
+  {
+   "t": 139.9,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.97,
+    0.03
+   ],
+   "dist": 10.77,
+   "reached": false
+  },
+  {
+   "t": 153.2,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -2.47,
+    0.03
+   ],
+   "dist": 10.77,
+   "reached": false
+  },
+  {
+   "t": 167.4,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.47,
+    0.03
+   ],
+   "dist": 7.88,
+   "reached": true
+  },
+  {
+   "t": 190.9,
+   "kind": "check",
+   "n_options": 5,
+   "goal": [
+    -0.07,
+    -0.22
+   ],
+   "dist": 1.35,
+   "reached": true
+  },
+  {
+   "t": 204.0,
+   "kind": "check",
+   "n_options": 5,
+   "goal": [
+    -1.17,
+    -0.57
+   ],
+   "dist": 1.11,
+   "reached": true
+  },
+  {
+   "t": 215.9,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -1.97,
+    -0.47
+   ],
+   "dist": 1.03,
+   "reached": true
+  },
+  {
+   "t": 224.8,
+   "kind": "view",
+   "n_options": 4,
+   "goal": [
+    -2.47,
+    -0.47
+   ],
+   "dist": 0.77,
+   "reached": true
+  },
+  {
+   "t": 233.0,
+   "kind": "view",
+   "n_options": 3,
+   "goal": [
+    -2.47,
+    0.53
+   ],
+   "dist": 1.12,
+   "reached": true
+  },
+  {
+   "t": 243.3,
+   "kind": "view",
+   "n_options": 2,
+   "goal": [
+    2.53,
+    -0.47
+   ],
+   "dist": 5.34,
+   "reached": true
+  },
+  {
+   "t": 261.7,
+   "kind": "stop",
+   "n_options": 1,
+   "goal": null,
+   "dist": 0.0
+  }
+ ]
+}

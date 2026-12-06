@@ -247,3 +247,23 @@ def contact_sheet(out, shots, w=640, h=360, cols=2):
     sheet = np.vstack([np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)])
     cv2.imwrite(str(Path(out) / "sheet.jpg"), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
     return Path(out) / "sheet.jpg"
+
+
+def tour_verdicts(cands, shots):
+    """The close photo decides (the old pipeline's revisit, with the photo tour's close, planned photos instead
+    of the 2-3.5 m revisit photos that misplaced pieces): found in its close photo -> confirmed; reached and
+    photographed but not found -> rejected. Skipped pieces keep their verdict. Returns the changes as text."""
+    by_id = {c.id: c for c in cands}
+    changed = []
+    for s in shots:
+        c = by_id.get(s["id"])
+        if c is None or not s.get("photo") or "found" not in s:
+            continue
+        new = "confirmed" if s["found"] else "rejected"
+        why = (f"found in its close photo ({s.get('distance_m', 0):.1f} m)" if s["found"]
+               else "not found in its close photo")
+        if new != c.verdict:
+            changed.append(f"{c.id} {c.verdict} -> {new}")
+        c.verdict = new
+        c.reason = f"{c.reason}; {why}" if c.reason else why
+    return changed

@@ -53,6 +53,26 @@ The labels were set by the user in the review window at the end of the run (`run
 The user also sent the dog to C2 twice from the window ("Go to it"); neither new photo found the piece
 (`run9_photos/C2_goto1.jpg`, `C2_goto2.jpg`).
 
+## Run 15: `outputs/real_mission/20261205_213803`
+
+Settings: `scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420` with the defaults of that day's last commit:
+12 x 12 m box, the distilled policy alone (no explore first), close photos decide the verdicts. The dog had been
+power-cycled in the middle of the room. Labels set by the user in the review window (`run15_labels.json`):
+
+| Piece | Verdict | Surface | Tour photo | User's label |
+|---|---|---|---|---|
+| C0 | confirmed | wall | found | **vinyl** |
+| C1 | confirmed | wall | found | **vinyl** |
+| C2 | confirmed | floor | found | **vinyl** |
+| C3 | confirmed | floor | found | **vinyl** |
+| C4 | confirmed | floor | found | **vinyl** |
+| C5 | confirmed | wall | found | **vinyl** |
+| C6 | confirmed | wall | found | **vinyl** |
+| C10 | unconfirmed | wall | not in the tour | not vinyl |
+
+The user sent the dog to C10 twice and to C1 once from the window (`run15_photos/C10_goto1.jpg`, `C10_goto2.jpg`,
+`C1_goto3.jpg`).
+
 ## Run 8 (`outputs/real_mission/20261205_194835`), labels given in the chat
 
 User: "Yes C7, C4 and C0 are all the vinyl (blood)." These were the three pieces found in run 8's photo tour.
