@@ -451,3 +451,46 @@ Same settings as run 16, plus `verify.max_hue: 4.5`. Results (`run17_*`):
 
 *Rejected by the orange rule in run 17: C4 (top, the orange part on the floor rail) and C5 (bottom, an orange
 object under a cabinet). Crops from the run's `evidence/` folders.*
+
+### Runs 18-20: new vinyl pieces, and a planner that does not give up when boxed in (2026-12-05)
+
+The user put down new vinyl pieces for runs 18-20. Same settings as run 17.
+
+**Run 18** (`run18_*`): the search ended at 273.3 s, 35 candidates from 835 sightings; the orange rule rejected 13
+(among them C7, the orange part on the floor rail). 7 confirmed, 1 probable, 2 unconfirmed. On the way to its
+second photo the dog was boxed in at (3.5, 2.15) (front 0.06 m, rear 0.14 m): from there every path planned as
+blocked, so the tour skipped the other 10 pieces and the walk back failed ("no path"); the user drove it out.
+The user labelled from the search photos: **all 7 confirmed pieces vinyl, 0 false**; C5 (probable) not vinyl;
+C9 and C11 (unconfirmed) vinyl, so missed. C10 (confirmed, hue 4.0) was not found in its close photo and was
+rejected. 5 stuck events; 7.0 min.
+
+**Fix** (`navigation/planner.CostField`): the robot's cell may sit inside an inflated obstacle zone, so the planner
+lets it leave through a 0.35 m escape disk. When that still reaches almost nothing (fewer than 200 cells: boxed in,
+for example by someone's legs next to the dog; the map saved at the end of run 18 had 0.51 m clearance there),
+the disk widens to 0.6 m, then 0.9 m, and may cross occupied cells. The 10 cm LiDAR guard still stops the dog
+before anything it would touch. Test: `tests/test_planner_escape.py`.
+
+**Run 19** was stopped after 3 s: the dog had been carried back to the middle (its odometry still read the run 18
+spot), which smears its LiDAR map. After a full power cycle the same command became run 20.
+
+**Run 20** (`run20_*`): the search ended at 210.3 s with 1 stuck event; 39 candidates from 661 sightings; the
+orange rule rejected 12. The photo tour (169.5 s) photographed 11 pieces from 0.96-1.41 m; 10 were found in
+their photos (0.12-0.65 m off) and C8 was not, so the close photos changed 4 verdicts (C5, C7, C9 up to confirmed;
+C8 rejected). C2 was skipped (no reachable spot with a clear view). 11 confirmed in all: **the user labelled 10
+as vinyl**; C12 (hue 3.0) is not: orange items in a machine behind glass, red enough to pass the colour rule.
+The whole run took 8.1 min; the dog walked back to within 0.09 m of its start.
+
+| Run | Confirmed | User: vinyl / not | Stuck | Minutes | Back at start |
+|---|---|---|---|---|---|
+| 15 | 7 | 7 / 0 | 3 | 11.1 | 0.26 m |
+| 16 | 7 | 5 / 2 (orange rail part) | 0 | 9.9 | 0.16 m |
+| 17 | 4 | 4 / 0 | 4 | 8.0 | 0.10 m |
+| 18 | 7 | 7 / 0 (tour cut short) | 5 | 7.0 | not reached |
+| 20 | 11 | 10 / 1 (orange items behind glass) | 1 | 8.1 | 0.09 m |
+
+![Run 20: the photo tour](media/real_runs/20261205/run20_photo_tour_sheet.jpg)
+
+*Run 20's photo tour. User's labels: every piece vinyl except C12 (bottom right of the second-to-last row: orange
+items behind glass). C8: not found in its photo (dashed ring), rejected.*
+
+![Run 20: map](media/real_runs/20261205/run20_map.png)
