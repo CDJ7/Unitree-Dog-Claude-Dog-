@@ -7,7 +7,7 @@ import os
 from engine import *  # noqa: F401,F403
 from engine import Gif, Slide, bar, image, media_path, open_media, video_card
 from data import RUNS, fmt
-from slides_intro import RUN22_4X, RUN22_GIF, RUN22_RT
+from slides_intro import RUN22_4X, RUN22_GIF, RUN22_RT, RUN22_YOUTUBE
 
 # what each run tried and what it taught (README section 8.4, "What each run changed")
 CHANGES = {
@@ -144,7 +144,7 @@ END_S = 741
 
 class Run22VideoSlide(Slide):
     kicker, title = "The final run · on video", "Run 22, start to finish, through the dog's camera"
-    hints = "Click the video: 4x MP4 (V)   ·   R: real-time MP4 (12 min)   ·   Space pause   ·   → next slide"
+    hints = "Click the video: 4x MP4 (V)   ·   R: real-time MP4   ·   Y: YouTube   ·   Space pause   ·   → next slide"
     kicker_color = CORAL
     VIDEO = (60, 140, 760, 470)
 
@@ -162,6 +162,8 @@ class Run22VideoSlide(Slide):
             open_media(RUN22_4X)
         elif k == pygame.K_r:
             open_media(RUN22_RT)
+        elif k == pygame.K_y:
+            open_media(RUN22_YOUTUBE)
         elif k == pygame.K_SPACE:
             self.paused = not self.paused
         else:
@@ -187,7 +189,7 @@ class Run22VideoSlide(Slide):
         i = gif.index(self.vt)
         run_s = i / max(1, len(gif.frames) - 1) * END_S          # the GIF is one frame per ~4 s of the run
         video_card(s, self.VIDEO, gif.frames[i] if gif.frames else None,
-                   "Run 22 · 40x speed in the slide", "click: the 4x MP4 · R: real time", self.t,
+                   "Run 22 · 40x speed in the slide", "click: the 4x MP4 · R: real time · Y: youtu.be/3Uly4_MtCnQ", self.t,
                    inside(mouse(), self.VIDEO))
         # phase timeline under the video
         x0, w, y = 60, 760, 626

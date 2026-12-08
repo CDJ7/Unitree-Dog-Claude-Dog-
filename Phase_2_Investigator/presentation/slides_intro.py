@@ -9,17 +9,21 @@ from data import RUNS, fmt
 RUN22_GIF = f"{RUNS}/run22_mission_40x.gif"
 RUN22_4X = f"{RUNS}/run22_camera_4x.mp4"
 RUN22_RT = f"{RUNS}/run22_camera_realtime.mp4"
+RUN22_YOUTUBE = "https://youtu.be/3Uly4_MtCnQ"     # the whole run, uploaded by the user
 
 
 # ============================================================ 1. title
 class TitleSlide(Slide):
     deep = True
-    hints = "Click the video to play it (V)   ·   → next slide   ·   F fullscreen   ·   Esc quit"
+    hints = "Click the video to play it (V)   ·   Y: on YouTube   ·   → next slide   ·   F fullscreen   ·   Esc quit"
     VIDEO = (650, 120, 580, 400)
 
     def key(self, k):
         if k == pygame.K_v:
             open_media(RUN22_4X)
+            return True
+        if k == pygame.K_y:
+            open_media(RUN22_YOUTUBE)
             return True
         return False
 
@@ -58,7 +62,7 @@ class TitleSlide(Slide):
         gif = Gif(RUN22_GIF)
         hover = inside(mouse(), self.VIDEO)
         video_card(s, self.VIDEO, gif.surface(self.t), "Run 22 through the dog's own camera (40x)",
-                   "click: the 4x video (3 min)  ·  the GIF is the whole 12-minute run", self.t, hover)
+                   "click: the 4x video (3 min)  ·  Y: the whole run on YouTube", self.t, hover)
         # four parts of the project
         parts = [("Stage A", "simulated crime scene + bloodstain analysis", AMBER),
                  ("Stage R", "the dog maps the room and tags zones", SKY),

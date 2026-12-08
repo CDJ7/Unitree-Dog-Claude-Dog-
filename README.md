@@ -20,7 +20,8 @@ comes closer than 10 cm to anything, and walks back to where it started.
 
 *The real Go2's final run (run 22, 5 Dec 2026) from its own front camera at 40x speed: the search, the photo tour
 of every piece it found, the review window and the walk back. 4x-speed video:
-[run22_camera_4x.mp4](Phase_2_Investigator/docs/media/real_runs/20261205/run22_camera_4x.mp4).*
+[run22_camera_4x.mp4](Phase_2_Investigator/docs/media/real_runs/20261205/run22_camera_4x.mp4).
+**Full run on YouTube: <https://youtu.be/3Uly4_MtCnQ>***
 
 **Results on the real dog** (one lab room, 5 Dec 2026; the user placed the pieces and labelled every photo):
 - **Final run (run 22):** **11 pieces confirmed, all 11 red vinyl, 0 false**, and every piece the user labelled

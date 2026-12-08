@@ -5,7 +5,7 @@ slides_closing.py - what the real dog taught us (and what is still open), and th
 from engine import *  # noqa: F401,F403
 from engine import Slide, image, open_media
 from data import RUNS, fmt
-from slides_intro import RUN22_4X
+from slides_intro import RUN22_4X, RUN22_YOUTUBE
 
 LESSONS = [
     ("The close photo is the best judge", "eye", GREEN,
@@ -87,11 +87,14 @@ class LessonsSlide(Slide):
 # ============================================================ 14. closing
 class ClosingSlide(Slide):
     deep = True
-    hints = "V: play the final run again   ·   Esc to quit"
+    hints = "V: play the final run again   ·   Y: the full run on YouTube   ·   Esc to quit"
 
     def key(self, k):
         if k == pygame.K_v:
             open_media(RUN22_4X)
+            return True
+        if k == pygame.K_y:
+            open_media(RUN22_YOUTUBE)
             return True
         return False
 
@@ -126,5 +129,5 @@ class ClosingSlide(Slide):
             text(s, k, (148, y + 17), 18, col, True, alpha=a)
             text(s, v, (430, y + 18), 17, TEXT, alpha=a)
         text(s, "Thank you  ·  questions?", (640, 586), 34, TEXT, True, anchor="center")
-        text(s, "github.com/CDJ7/Unitree-Dog-Claude-Dog-  ·  Phase_2_Investigator/FINAL_REPORT.md",
+        text(s, "github.com/CDJ7/Unitree-Dog-Claude-Dog-  ·  the final run: youtu.be/3Uly4_MtCnQ",
              (640, 632), 15, MUTED, anchor="center")

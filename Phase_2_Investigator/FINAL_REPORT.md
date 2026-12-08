@@ -373,7 +373,8 @@ pieces (green = vinyl, red = not vinyl). From run 15 the 12 x 12 m box opened th
 
 Run 22 is the last run of the day, the first recorded from the dog's own camera from start to finish, and the best:
 **11 pieces confirmed, the user labelled all 11 vinyl, no false confirmations, and every piece the user labelled
-vinyl was confirmed.** Videos: `run22_camera_4x.mp4` (3 min) and `run22_camera_realtime.mp4` (12.4 min).
+vinyl was confirmed.** The whole run is on YouTube: <https://youtu.be/3Uly4_MtCnQ>. In the repository: `run22_camera_4x.mp4` (3 min) and
+`run22_camera_realtime.mp4` (12.4 min).
 
 | Video time (`run22_mission.log`) | Phase | What the dog does |
 |---|---|---|
