@@ -1,5 +1,7 @@
 # Phase 2 status and handoff (updated 27 Nov 2026)
 
+**Final deliverables (8 Dec 2026):** `FINAL_REPORT.md` / `Final_Report.pdf` (the whole project; `bash report/build_pdf.sh FINAL_REPORT.md Final_Report.pdf`) and `presentation/` (interactive pygame-ce slideshow, 14 slides, numbers read from the result files by `presentation/data.py`; videos play in the slides and open the MP4 on click). The project is finished; the real-dog mission results are README section 8.
+
 Read this first when picking the project up: where everything stands, what was learned the hard way,
 and what comes next. `CLAUDE.md` has the rules; `REPORT.md` has the results and method.
 

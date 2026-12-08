@@ -1,0 +1,6 @@
+# The Phase 2 slideshow needs three packages (no PyTorch, no simulator).
+# numpy and pygame-ce as in the Reading 7 deck; Pillow plays the GIFs inside the slides.
+numpy>=1.26
+# pygame-ce = community edition of pygame (same `import pygame`), with wheels for new Python versions
+pygame-ce>=2.5.8
+pillow>=10.0

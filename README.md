@@ -48,6 +48,11 @@ including an orange rule; a photo tour where the close photo decides; a review w
 
   ![Office mission](Phase_2_Investigator/docs/media/buildings_s7_office_mission.gif)
 
+**Final report and presentation:** [`FINAL_REPORT.md`](Phase_2_Investigator/FINAL_REPORT.md)
+([PDF](Phase_2_Investigator/Final_Report.pdf)) and an interactive Python slideshow,
+[`Phase_2_Investigator/presentation/`](Phase_2_Investigator/presentation/README.md)
+(`./run_presentation.sh`; the videos play in the slides, click one to open the MP4).
+
 **Also in Phase 2:** a simulated crime scene with bloodstain physics and bloodstain-pattern analysis (Stage A), the
 dog building its own zone map (Stage R), and the full simulated crime-scene search with keep-out and close-ups
 (Stage C). The real-dog commands: [real_robot/README.md](Phase_2_Investigator/real_robot/README.md). Every run in
