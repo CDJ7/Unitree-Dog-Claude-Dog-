@@ -3,7 +3,8 @@
 **ENG 6010, AI in Robotics: final project** · December 2026
 
 Repository: <https://github.com/CDJ7/Unitree-Dog-Claude-Dog-> (folder `Phase_2_Investigator/`) ·
-Presentation: `Phase_2_Investigator/presentation/` (an interactive Python slideshow, section 12)
+Presentation: `Phase_2_Investigator/presentation/` (an interactive Python slideshow, section 12) ·
+Also as Word (`Final_Report.docx`) and PDF (`Final_Report.pdf`), built from this file
 
 Every number in this report is read from a result file that one of the project's scripts wrote, and the file is
 named next to each table. The real-dog labels (which red things were really vinyl) come from the user, who placed
@@ -164,6 +165,11 @@ distractors (a towel, mug, cushion or book) that are not blood. The dog explored
 Straight-line ("string") methods over-estimate the height; tracing drops back along ballistic curves corrects most
 of it. These are upper bounds: the camera's resolution and viewing distance limit what the robot can measure.
 
+![Impact-angle error](evaluation/results/angle_error.png)
+
+*Figure 3: impact-angle error per stain and direction error, on ideal measurements of 2,341 simulated stains
+(`evaluation/results/angle_error.png`).*
+
 ---
 
 ## 5. Stage R: the dog maps the room itself
@@ -184,7 +190,7 @@ map by FFT scan matching.
 
 ![Stage R zone map](docs/media/stage_r/sim_r1854_zone_map.png)
 
-*Figure 3: the dog's own map of r1854: obstacles black, zones in colour, its path in blue
+*Figure 4: the dog's own map of r1854: obstacles black, zones in colour, its path in blue
 (`docs/media/stage_r/sim_r1854_zone_map.png`).*
 
 Two lessons shaped the method: frontiers alone end early (the LiDAR sees a room from a few spots), so a coverage
@@ -209,6 +215,11 @@ scenarios (`docs/media/stage_c/detector_metrics.json`):
 | Region precision / recall | 0.919 / 0.973 | 0.920 / 0.923 |
 | Red distractors called a stain | 4.8 % | 5.8 % |
 
+![Detector examples](docs/media/stage_c/detector_examples.jpg)
+
+*Figure 5: test-scene views: regions judged stain (red, with probability) and rejected (grey); the red book on the side
+table is rejected (`docs/media/stage_c/detector_examples.jpg`).*
+
 **Keep-out.** Confirmed floor evidence becomes a cost in the planner (not a wall, so a doorway covered by a drip
 trail stays passable). Scenario 1, the same mission with and without it (`s1_report_keepout.json`,
 `s1_report_no_keepout.json`): floor stains walked over **24/84** (20 after the dog had found them) against 56/84 (52).
@@ -228,7 +239,7 @@ S4's cast-off lies on a bed top, above the dog's camera: no distance or angle ca
 
 ![Evidence map](docs/media/stage_c/s1_evidence_map.png)
 
-*Figure 4: scenario 1 as the dog mapped it: confirmed evidence (red), keep-out (pink), ground-truth clusters (grey
+*Figure 6: scenario 1 as the dog mapped it: confirmed evidence (red), keep-out (pink), ground-truth clusters (grey
 circles) (`docs/media/stage_c/s1_evidence_map.png`).*
 
 **What Stage C taught the rest of the project:** both components that failed (the detector at the navigation
@@ -293,6 +304,11 @@ box, extinguisher, toolbox, bucket, mugs, books). Each run is the **real dog's c
 the 10 cm guard, footprint and speeds, the detector, the tracks, the distilled policy and the photo-based
 verification.
 
+![The three buildings](docs/media/buildings_overview.jpg)
+
+*Figure 7: the three generated buildings: apartment, office floor and warehouse, with the red vinyl pieces and the red
+objects that are not vinyl (`docs/media/buildings_overview.jpg`).*
+
 | Building (`docs/media/buildings/summary.json`) | Vinyl confirmed | Wall pieces | False confirmed | Floor mapped | Mission | Collisions |
 |---|---|---|---|---|---|---|
 | Apartment (10 x 7 m, 5 rooms) | **8/8** | 3/3 | 0 | 98 % | 8.0 min | 0 |
@@ -304,9 +320,14 @@ walls. Wall pieces were 0/7 at first; the fixes (wall depth from the map instead
 detections through doorways, rejecting candidates unlike vinyl overall, line-of-sight check spots) all apply to the
 real dog too. Each building's mission is on video (`docs/media/buildings_s*_mission.mp4`).
 
+![Apartment 3-D LiDAR map](docs/media/buildings_s6_lidar3d.png)
+
+*Figure 8: the apartment's 3-D LiDAR map from its mission, points coloured by height, with the points of interest and the
+true pieces (`docs/media/buildings_s6_lidar3d.png`).*
+
 ![Office mission](docs/media/buildings_s7_office_mission_stills.jpg)
 
-*Figure 5: four moments of the office mission: the dog from above, its camera and its live map
+*Figure 9: four moments of the office mission: the dog from above, its camera and its live map
 (`docs/media/buildings_s7_office_mission_stills.jpg`).*
 
 ---
@@ -339,8 +360,14 @@ settings), **44 of 47** confirmed pieces were vinyl; with the orange rule (runs 
 
 ![Confirmed pieces per run](docs/media/real_runs/20261205/full_runs_chart.png)
 
-*Figure 6: confirmed pieces per full run by the user's labels (green vinyl, red not vinyl) and each run's length
+*Figure 10: confirmed pieces per full run by the user's labels (green vinyl, red not vinyl) and each run's length
 (`docs/media/real_runs/20261205/full_runs_chart.png`).*
+
+![Every full run's LiDAR map](docs/media/real_runs/20261205/full_runs_maps.jpg)
+
+*Figure 11: the LiDAR maps of runs 3, 8, 9, 10, 15, 16, 17, 18, 20 and 22, each with the dog's path and its confirmed
+pieces (green = vinyl, red = not vinyl). From run 15 the 12 x 12 m box opened the whole aisle
+(`docs/media/real_runs/20261205/full_runs_maps.jpg`).*
 
 ### 9.2 The final run, on video (run 22)
 
@@ -364,15 +391,19 @@ vinyl (`run22_verification.json`, `run22_photo_tour.json`, `run22_labels.json`).
 
 ![Run 22 photo tour](docs/media/real_runs/20261205/run22_photo_tour_sheet.jpg)
 
-*Figure 7: run 22's photo tour: every confirmed piece found again in its close photo (yellow ring), and the three
+*Figure 12: run 22's photo tour: every confirmed piece found again in its close photo (yellow ring), and the three
 rejected because they were not in their close photos (red dashed ring)
 (`docs/media/real_runs/20261205/run22_photo_tour_sheet.jpg`).*
 
-| LiDAR map, path and pieces | Eight moments of the run |
-|---|---|
-| ![](docs/media/real_runs/20261205/run22_lidar_map.png) | ![](docs/media/real_runs/20261205/run22_video_stills.jpg) |
+![Run 22 LiDAR map](docs/media/real_runs/20261205/run22_lidar_map.png)
 
-*Figure 8: run 22's LiDAR map (72.5 m of path, 58.9 m² of free floor mapped) and stills from its video.*
+*Figure 13: run 22's LiDAR map: 72.5 m of path, 58.9 m² of free floor mapped, the start and the confirmed pieces
+(`docs/media/real_runs/20261205/run22_lidar_map.png`).*
+
+![Run 22 video stills](docs/media/real_runs/20261205/run22_video_stills.jpg)
+
+*Figure 14: eight moments of run 22 from its video: the search, the photo tour, the review and the walk back
+(`docs/media/real_runs/20261205/run22_video_stills.jpg`).*
 
 ### 9.3 What each run changed
 

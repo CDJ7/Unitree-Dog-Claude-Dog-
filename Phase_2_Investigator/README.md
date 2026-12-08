@@ -29,7 +29,7 @@ photo.
 
 | Document | What it is for |
 |---|---|
-| [`FINAL_REPORT.md`](FINAL_REPORT.md) / [`Final_Report.pdf`](Final_Report.pdf) (21 pages) | **The final report**: the whole project, how it was done, and every result, simulation and real dog |
+| [`FINAL_REPORT.md`](FINAL_REPORT.md) / [`Final_Report.docx`](Final_Report.docx) (Word, 14 figures) / [`Final_Report.pdf`](Final_Report.pdf) | **The final report**: the whole project, how it was done, and every result, simulation and real dog |
 | [`presentation/`](presentation/README.md) | **The final presentation**: an interactive Python slideshow (14 slides; videos play in the slides, click to open the MP4) |
 | [`REPORT.md`](REPORT.md) / [`Phase2_Report.pdf`](Phase2_Report.pdf) (19 pages) | The technical report on Stages A, R and C: methods, results, discussion |
 | [`docs/crime_mapping.md`](docs/crime_mapping.md) | **The crime-dog mission in full:** design, simulation results, and every real-dog run in order, with what each one changed |

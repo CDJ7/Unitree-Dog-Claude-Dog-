@@ -49,7 +49,7 @@ including an orange rule; a photo tour where the close photo decides; a review w
   ![Office mission](Phase_2_Investigator/docs/media/buildings_s7_office_mission.gif)
 
 **Final report and presentation:** [`FINAL_REPORT.md`](Phase_2_Investigator/FINAL_REPORT.md)
-([PDF](Phase_2_Investigator/Final_Report.pdf)) and an interactive Python slideshow,
+([Word](Phase_2_Investigator/Final_Report.docx), [PDF](Phase_2_Investigator/Final_Report.pdf)) and an interactive Python slideshow,
 [`Phase_2_Investigator/presentation/`](Phase_2_Investigator/presentation/README.md)
 (`./run_presentation.sh`; the videos play in the slides, click one to open the MP4).
 
