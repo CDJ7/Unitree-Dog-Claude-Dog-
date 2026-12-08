@@ -8,6 +8,7 @@ drawn at the screen's native resolution, keys and clicks on every slide.
   print on each slide.
 - **Videos play inside the slides** (the mission GIFs). **Click a video** (or press V) to open the real MP4 in
   your video player: run 22 at 4x speed, or in real time (R on slide 11), and each building's mission.
+  **Y** opens the whole of run 22 on YouTube (<https://youtu.be/3Uly4_MtCnQ>; needs internet) on slides 1, 11 and 14.
 
 ## Run it
 
@@ -30,6 +31,7 @@ cd ~/Unitree-Dog-Claude-Dog-/Phase_2_Investigator/presentation
 | F | fullscreen on / off |
 | Esc | quit |
 | V | open the slide's video (where there is one) |
+| Y | run 22 on YouTube (slides 1, 11, 14) |
 
 Each slide lists its own keys in the bar at the bottom.
 

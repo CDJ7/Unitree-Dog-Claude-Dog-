@@ -10,7 +10,7 @@ no false ones, then walked back to its start** ([section 8.3](#83-the-final-run-
 
 *The real Go2's final run (run 22) from its own front camera, 40x speed: the search, the photo tour of every piece
 it found, the review window and the walk back. Video at 4x speed:
-[`run22_camera_4x.mp4`](docs/media/real_runs/20261205/run22_camera_4x.mp4).*
+[`run22_camera_4x.mp4`](docs/media/real_runs/20261205/run22_camera_4x.mp4). **Full run on YouTube: <https://youtu.be/3Uly4_MtCnQ>***
 
 The project has four parts:
 - **Stage A, the simulated crime scene:** spatter physics, scenarios, exploration and inspection (section 4), and
@@ -29,7 +29,7 @@ photo.
 
 | Document | What it is for |
 |---|---|
-| [`FINAL_REPORT.md`](FINAL_REPORT.md) / [`Final_Report.pdf`](Final_Report.pdf) (21 pages) | **The final report**: the whole project, how it was done, and every result, simulation and real dog |
+| [`FINAL_REPORT.md`](FINAL_REPORT.md) / [`Final_Report.docx`](Final_Report.docx) (Word, 14 figures) / [`Final_Report.pdf`](Final_Report.pdf) | **The final report**: the whole project, how it was done, and every result, simulation and real dog |
 | [`presentation/`](presentation/README.md) | **The final presentation**: an interactive Python slideshow (14 slides; videos play in the slides, click to open the MP4) |
 | [`REPORT.md`](REPORT.md) / [`Phase2_Report.pdf`](Phase2_Report.pdf) (19 pages) | The technical report on Stages A, R and C: methods, results, discussion |
 | [`docs/crime_mapping.md`](docs/crime_mapping.md) | **The crime-dog mission in full:** design, simulation results, and every real-dog run in order, with what each one changed |
@@ -868,7 +868,7 @@ python scripts/real_mission.py --ip 192.168.0.10 --photo-tour 420   # Wi-Fi; som
 *The whole of run 22 from the dog's front camera at 40x speed (one frame per 4 s). The top bar shows the run time
 and the phase: start, mission (the search), photo tour, review, return.*
 
-**Videos:** [`run22_camera_4x.mp4`](docs/media/real_runs/20261205/run22_camera_4x.mp4) (4x speed, 640 px, 3 min,
+**Videos:** **YouTube: <https://youtu.be/3Uly4_MtCnQ>** (the whole run) · [`run22_camera_4x.mp4`](docs/media/real_runs/20261205/run22_camera_4x.mp4) (4x speed, 640 px, 3 min,
 4.9 MB) and [`run22_camera_realtime.mp4`](docs/media/real_runs/20261205/run22_camera_realtime.mp4) (real time,
 640 px, 12.4 min, 9.4 MB). The full-resolution recording (960 x 540, 10 frames a second, 741 s, 7,411 frames of
 which 7,364 were new frames from the dog) stays on the lab laptop as `camera.mp4` (140 MB, too large for git).
