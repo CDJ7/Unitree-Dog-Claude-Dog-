@@ -8,7 +8,7 @@ Streams the Go2 front camera and LiDAR point cloud to your laptop and lets you d
 > YOLO detection has been tested on still images only (a live run with the robot was not completed). The MuJoCo
 > simulation, object mapping, `preflight.py` and `--map` were added later and are described in sections 9-12. Anything
 > marked "untested" has not been run on the real robot. Unit tests: `python -m pytest -q tests`.
-> The architecture and results write-up for the class project is in `../docs/phase1_summary.md`.
+> The architecture and results write-up for the class project is in `../Phase_1_Go2_Stream/phase1_summary.md`.
 
 ```
 main.py      UI loop (main thread): camera window, 3D LiDAR, overlay, shutdown handling
@@ -219,7 +219,7 @@ behind a nearer detection are skipped. Depth gives a point on the object's *surf
 it towards the centre (`config/mapping.yaml`); both errors are reported.
 
 `run_mapping_eval.py` writes `results/object_map.json`, `map_topdown.png` (room, robot path, true vs estimated positions),
-`error_per_object.png` and `accuracy.csv`. Committed example results are in `../docs/phase1_results/`.
+`error_per_object.png` and `accuracy.csv`. Committed example results are in `../Phase_1_Go2_Stream/phase1_results/`.
 
 **Real robot (untested):** `python run_detection.py --iface <iface> --map` uses the LiDAR-based distances instead, converted
 to the world (odom) frame with the pose from `rt/sportmodestate` (`mapping/real_adapter.py`) and saved as

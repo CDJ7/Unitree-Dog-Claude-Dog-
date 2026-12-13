@@ -1,6 +1,14 @@
 # Unitree-Dog-Claude-Dog-
 Store the files needed to run the Unitree Go2
 
+## Phase 1 / Test 1 (ENG 6010): the Go2 streams, drives, sees and maps
+
+Camera and LiDAR streaming from the real Go2 EDU, keyboard teleop with a dead-man and speed caps, YOLO objects with
+LiDAR distances, a MuJoCo room running the same pipeline, an object map scored against the simulator (median 3-D error
+0.08 m), and a first approach-and-act mission in simulation (14-20 Oct 2026). Everything about Phase 1, for reference:
+[Phase_1_Go2_Stream/](Phase_1_Go2_Stream/README.md); its code is [go2_stream/](go2_stream/README.md), which Test 2 and
+Phase 2 still use.
+
 ## Test 2 (ENG 6010): Go2 crime-scene search dog
 
 A simulated Unitree Go2 walks through a MuJoCo crime scene, records a multi-sensor dataset (Q2), recognises
