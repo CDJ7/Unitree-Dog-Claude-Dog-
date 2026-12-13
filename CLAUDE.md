@@ -2,6 +2,8 @@
 
 The repository holds three stages of work on a Unitree Go2 (ENG 6010):
 - `go2_stream/`: **Test 1**. Streaming, teleop, LiDAR and camera on the real dog. Don't edit without asking.
+  `Phase_1_Go2_Stream/` holds its write-up, results and slides (docs only); the code must stay at `go2_stream/`
+  because Test 2 and Phase 2 load it by that path.
 - `Test2/`: **Test 2**, submitted and **frozen**. Read or import only.
 - `Phase_2_Investigator/`: **current work**. The crime-scene investigator, in simulation and on the real dog.
 
